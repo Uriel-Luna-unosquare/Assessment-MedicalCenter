@@ -1,0 +1,34 @@
+# .NET build artifacts
+[Bb]in/
+[Oo]obj/
+*.dll
+*.exe
+*.cache
+*.pdb
+*.user
+*.suo
+*.dotcover
+*.nupkg
+*.snk
+
+# SQLite database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Visual Studio / VS Code
+.vs/
+*.sln.ide/
+*.userprefs
+
+# Tooling / local
+.kilo/
+dotnet-*.json
+
+# Environment / local settings
+*.local.json
+appsettings.Local.json
+
+# System files
+.DS_Store
+Thumbs.db

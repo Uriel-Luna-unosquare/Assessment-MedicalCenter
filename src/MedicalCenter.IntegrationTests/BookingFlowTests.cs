@@ -58,34 +58,69 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         catch { return ""; }
     }
 
-    // TODO: Fails intermittently — slot[0] returned by search is already booked; fix search filtering before re-enabling
-    //[Fact]
-    //public async Task Booking_AfterBooking_SlotDisappearsFromSearch()
-    //{
-    //    await EnsureSeededAsync();
-    //    var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+    [Fact]
+    public async Task Booking_SlotShowsIsBookedFlagAfterBooking()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
 
-    //    var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5");
-    //    searchResponse.EnsureSuccessStatusCode();
-    //    var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
-    //    Assert.NotNull(searchResult);
-    //    Assert.True(searchResult.Slots.Count > 0, "No slots available for booking");
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
+        searchResponse.EnsureSuccessStatusCode();
+        var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(searchResult);
+        Assert.True(searchResult.Slots.Count > 0, "No slots available for booking");
 
-    //    var slotId = searchResult.Slots[0].Id;
+        var slotId = searchResult.Slots[0].Id;
+        Assert.False(searchResult.Slots[0].IsBooked);
 
-    //    var bookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
-    //    if (!bookResponse.IsSuccessStatusCode)
-    //    {
-    //        var errorBody = await GetErrorBody(bookResponse);
-    //        throw new Exception($"Booking failed with status {bookResponse.StatusCode}: {errorBody}");
-    //    }
-    //    bookResponse.EnsureSuccessStatusCode();
+        var bookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
+        bookResponse.EnsureSuccessStatusCode();
 
-    //    var searchAfterBooking = await client.GetAsync($"/api/slots?page=1&pageSize=5");
-    //    var resultAfter = await searchAfterBooking.Content.ReadFromJsonAsync<SlotsSearchResponse>();
-    //    Assert.NotNull(resultAfter);
-    //    Assert.DoesNotContain(resultAfter.Slots, s => s.Id == slotId);
-    //}
+        var bookedSearch = await client.GetAsync($"/api/slots?page=1&pageSize=5&booked=booked");
+        bookedSearch.EnsureSuccessStatusCode();
+        var bookedResult = await bookedSearch.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(bookedResult);
+        Assert.Contains(bookedResult.Slots, s => s.Id == slotId && s.IsBooked);
+    }
+
+    [Fact]
+    public async Task Search_BookedFilter_ReturnsOnlyBookedSlots()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var response = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=booked");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(result);
+        Assert.All(result.Slots, s => Assert.True(s.IsBooked));
+    }
+
+    [Fact]
+    public async Task Search_UnbookedFilter_ReturnsOnlyUnbookedSlots()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var response = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=unbooked");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(result);
+        Assert.All(result.Slots, s => Assert.False(s.IsBooked));
+    }
+
+    [Fact]
+    public async Task Search_AllFilter_ReturnsAllSlots()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var response = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=all");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(result);
+        Assert.True(result.Slots.Count > 0);
+    }
 
     [Fact]
     public async Task AlreadyBooked_BookingSameSlot_Returns409()
@@ -235,7 +270,7 @@ public record LoginRequest(string Email, string Password);
 public record BookRequest(int SlotId);
 public record AppointmentDto(int Id, int SlotId, string StartUtc, string SpecialistName, string SpecialtyName, string State, string BookedAt);
 public record SlotsSearchResponse(List<SlotDto> Slots, int TotalCount, int Page, int PageSize);
-public record SlotDto(int Id, int SpecialistId, string SpecialistName, string SpecialtyName, string StartUtc, string StartLocal);
+public record SlotDto(int Id, int SpecialistId, string SpecialistName, string SpecialtyName, string StartUtc, string StartLocal, bool IsBooked);
 public record SpecialtyDto(int Id, string Name);
 public record DashboardResponse(List<AppointmentDto> Upcoming, List<AppointmentDto> Cancelled);
 

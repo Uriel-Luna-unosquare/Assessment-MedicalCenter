@@ -22,9 +22,9 @@ public class SlotsController : ControllerBase
 
     [HttpGet]
     public async Task<ActionResult<SlotsSearchResponse>> Search(
-        [FromQuery] int? specialtyId,
-        [FromQuery] int? specialistId,
-        [FromQuery] DateTime? date,
+        [FromQuery] string? specialtyId,
+        [FromQuery] string? specialistId,
+        [FromQuery] string? date,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
@@ -33,9 +33,9 @@ public class SlotsController : ControllerBase
 
         var response = await _slotService.SearchAsync(new SlotsSearchRequest
         {
-            SpecialtyId = specialtyId,
-            SpecialistId = specialistId,
-            Date = date,
+            SpecialtyId = int.TryParse(specialtyId, out var s) ? s : (int?)null,
+            SpecialistId = int.TryParse(specialistId, out var sp) ? sp : (int?)null,
+            Date = DateTime.TryParse(date, out var d) ? d : (DateTime?)null,
             Page = page,
             PageSize = pageSize
         });

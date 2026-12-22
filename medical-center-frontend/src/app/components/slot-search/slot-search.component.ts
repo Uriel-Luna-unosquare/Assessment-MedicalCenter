@@ -65,46 +65,51 @@ import { SlotsSearchRequest, SlotsSearchResponse, Slot, Specialty, Specialist, A
         No available slots found matching your criteria.
       </div>
 
-      <div *ngIf="!loading() && results() && results()!.slots.length > 0" class="bg-white rounded-lg shadow-sm border border-hospital-200 overflow-hidden">
-        <table class="w-full text-left">
-          <thead class="bg-hospital-50">
-            <tr>
-              <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Doctor</th>
-              <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Specialty</th>
-              <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Date &amp; Time</th>
-              <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Action</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-hospital-100">
-            <tr *ngFor="let slot of results()!.slots" class="hover:bg-hospital-50">
-              <td class="px-6 py-4 text-hospital-900 font-medium">{{ slot.specialistName }}</td>
-              <td class="px-6 py-4 text-hospital-600">{{ slot.specialtyName }}</td>
-              <td class="px-6 py-4 text-hospital-900">{{ formatDateTime(slot.startUtc) }}</td>
-              <td class="px-6 py-4">
-                <button *ngIf="slot.isBooked; else bookButton"
-                  class="bg-red-100 text-red-700 text-sm font-medium py-1.5 px-3 rounded-md shadow-sm disabled:opacity-100 disabled:cursor-not-allowed"
-                  disabled>
-                  Booked
-                </button>
-                <ng-template #bookButton>
-                  <button (click)="book(slot.id)"
-                    class="bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-medium py-1.5 px-3 rounded-md shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
-                    [disabled]="bookingSlotId() === slot.id">
-                    {{ bookingSlotId() === slot.id ? 'Booking...' : 'Book' }}
+      <div *ngIf="!loading() && results() && results()!.slots.length > 0" class="bg-white rounded-lg shadow-sm border border-hospital-200 overflow-hidden" style="max-height: 60vh;">
+        <div class="table-wrapper overflow-y-auto block max-h-[55vh]" style="overflow-x: auto;">
+          <table class="w-full text-left">
+            <thead class="bg-hospital-50 sticky top-0 z-10">
+              <tr>
+                <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Doctor</th>
+                <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Specialty</th>
+                <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Date &amp; Time</th>
+                <th class="px-6 py-3 text-xs font-medium text-hospital-600 uppercase tracking-wider">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hospital-100">
+              <tr *ngFor="let slot of results()!.slots" class="hover:bg-hospital-50">
+                <td class="px-6 py-4 text-hospital-900 font-medium">{{ slot.specialistName }}</td>
+                <td class="px-6 py-4 text-hospital-600">{{ slot.specialtyName }}</td>
+                <td class="px-6 py-4 text-hospital-900">{{ formatDateTime(slot.startUtc) }}</td>
+                <td class="px-6 py-4">
+                  <button *ngIf="slot.isBooked; else bookButton"
+                    class="bg-red-100 text-red-700 text-sm font-medium py-1.5 px-3 rounded-md shadow-sm disabled:opacity-100 disabled:cursor-not-allowed"
+                    disabled>
+                    Booked
                   </button>
-                </ng-template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                  <ng-template #bookButton>
+                    <button (click)="book(slot.id)"
+                      class="bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-medium py-1.5 px-3 rounded-md shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      [disabled]="bookingSlotId() === slot.id">
+                      {{ bookingSlotId() === slot.id ? 'Booking...' : 'Book' }}
+                    </button>
+                  </ng-template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div *ngIf="results()!.totalCount > results()!.slots.length" class="px-6 py-4 border-t border-hospital-100 flex justify-between items-center">
           <span class="text-sm text-hospital-600">
             Showing {{ results()!.slots.length }} of {{ results()!.totalCount }} slots
           </span>
-          <div class="flex space-x-2">
+          <div class="flex items-center space-x-3">
             <button (click)="previousPage()" [disabled]="searchRequest.page <= 1"
               class="text-hospital-600 hover:text-hospital-800 text-sm font-medium px-3 py-1 rounded hover:bg-hospital-100 disabled:opacity-50">Previous</button>
+            <span class="text-sm text-hospital-600 font-medium">
+              Page {{ results()!.page }} of {{ totalPages }}
+            </span>
             <button (click)="nextPage()" [disabled]="results()!.slots.length < searchRequest.pageSize"
               class="text-hospital-600 hover:text-hospital-800 text-sm font-medium px-3 py-1 rounded hover:bg-hospital-100 disabled:opacity-50">Next</button>
           </div>
@@ -125,6 +130,12 @@ export class SlotSearchComponent {
 
   searchRequest: SlotsSearchRequest = { page: 1, pageSize: 20, booked: 'all' };
   searchRequestDate: string = '';
+
+  get totalPages(): number {
+    const r = this.results();
+    if (!r) return 1;
+    return Math.ceil(r.totalCount / r.pageSize);
+  }
 
   constructor(
     private slotService: SlotService,

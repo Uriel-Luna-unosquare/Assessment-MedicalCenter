@@ -16,6 +16,7 @@ export class SlotService {
     if (request.specialtyId != null) params = params.set('specialtyId', request.specialtyId.toString());
     if (request.specialistId != null) params = params.set('specialistId', request.specialistId.toString());
     if (request.date != null) params = params.set('date', request.date);
+    if (request.booked != null) params = params.set('booked', request.booked);
     params = params.set('page', request.page.toString());
     params = params.set('pageSize', request.pageSize.toString());
     return this.http.get<SlotsSearchResponse>(`${API_URL}/api/slots`, { params });

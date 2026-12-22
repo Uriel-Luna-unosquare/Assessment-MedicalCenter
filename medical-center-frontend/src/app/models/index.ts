@@ -35,12 +35,14 @@ export interface Slot {
   specialtyName: string;
   startUtc: string;
   startLocal: string;
+  isBooked: boolean;
 }
 
 export interface SlotsSearchRequest {
   specialtyId?: number;
   specialistId?: number;
   date?: string;
+  booked?: string;
   page: number;
   pageSize: number;
 }

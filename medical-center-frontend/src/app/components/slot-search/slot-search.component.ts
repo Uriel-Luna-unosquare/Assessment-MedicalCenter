@@ -40,6 +40,14 @@ import { SlotsSearchRequest, SlotsSearchResponse, Slot, Specialty, Specialist, A
             </select>
           </div>
           <div>
+            <label class="block text-sm font-medium text-hospital-700 mb-1">Availability</label>
+            <select [(ngModel)]="searchRequest.booked" (change)="onBookedChange()" class="w-full rounded-md border border-hospital-300 hospital-500 focus:ring-hospital-500 focus:border-hospital-500 text-hospital-900 sm:text-sm">
+              <option value="all">All</option>
+              <option value="unbooked">Unbooked</option>
+              <option value="booked">Booked</option>
+            </select>
+          </div>
+          <div>
             <label class="block text-sm font-medium text-hospital-700 mb-1">Date</label>
             <input type="date" [(ngModel)]="searchRequestDate" (change)="onDateChange()" class="w-full rounded-md border border-hospital-300 hospital-500 focus:ring-hospital-500 focus:border-hospital-500 text-hospital-900 sm:text-sm">
           </div>
@@ -73,11 +81,18 @@ import { SlotsSearchRequest, SlotsSearchResponse, Slot, Specialty, Specialist, A
               <td class="px-6 py-4 text-hospital-600">{{ slot.specialtyName }}</td>
               <td class="px-6 py-4 text-hospital-900">{{ formatDateTime(slot.startUtc) }}</td>
               <td class="px-6 py-4">
-                <button (click)="book(slot.id)"
-                  class="bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-medium py-1.5 px-3 rounded-md shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
-                  [disabled]="bookingSlotId() === slot.id">
-                  {{ bookingSlotId() === slot.id ? 'Booking...' : 'Book' }}
+                <button *ngIf="slot.isBooked; else bookButton"
+                  class="bg-red-100 text-red-700 text-sm font-medium py-1.5 px-3 rounded-md shadow-sm disabled:opacity-100 disabled:cursor-not-allowed"
+                  disabled>
+                  Booked
                 </button>
+                <ng-template #bookButton>
+                  <button (click)="book(slot.id)"
+                    class="bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-medium py-1.5 px-3 rounded-md shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    [disabled]="bookingSlotId() === slot.id">
+                    {{ bookingSlotId() === slot.id ? 'Booking...' : 'Book' }}
+                  </button>
+                </ng-template>
               </td>
             </tr>
           </tbody>
@@ -108,7 +123,7 @@ export class SlotSearchComponent {
   error = signal('');
   bookingSlotId = signal<number | null>(null);
 
-  searchRequest: SlotsSearchRequest = { page: 1, pageSize: 20 };
+  searchRequest: SlotsSearchRequest = { page: 1, pageSize: 20, booked: 'all' };
   searchRequestDate: string = '';
 
   constructor(
@@ -131,6 +146,10 @@ export class SlotSearchComponent {
 
   onDateChange() {
     this.searchRequest.date = this.searchRequestDate || undefined;
+    this.searchRequest.page = 1;
+  }
+
+  onBookedChange() {
     this.searchRequest.page = 1;
   }
 

@@ -93,7 +93,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         await EnsureSeededAsync();
         var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
 
-        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5");
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
         var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         var slotId = searchResult!.Slots[0].Id;
 
@@ -111,7 +111,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         await EnsureSeededAsync();
         var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
 
-        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5");
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
         var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         var slotId = searchResult!.Slots[0].Id;
 
@@ -132,7 +132,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
     {
         await EnsureSeededAsync();
         var (client1, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
-        var searchResponse = await client1.GetAsync("/api/slots?page=1&pageSize=5");
+        var searchResponse = await client1.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
         var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         var slotId = searchResult!.Slots[0].Id;
 
@@ -175,7 +175,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         await EnsureSeededAsync();
         var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
 
-        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5");
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
         var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         var slotId = searchResult!.Slots[0].Id;
 
@@ -194,7 +194,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         await EnsureSeededAsync();
         var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
 
-        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5");
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
         var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         var slotId = searchResult!.Slots[0].Id;
 

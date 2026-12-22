@@ -57,13 +57,22 @@ public class SlotService : ISlotService
         var now = DateTime.UtcNow;
         var query = _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
-            .Where(s => !s.IsBooked && s.StartUtc > now);
+            .Where(s => s.StartUtc > now);
 
         if (request.SpecialtyId.HasValue)
             query = query.Where(s => s.Specialist.SpecialtyId == request.SpecialtyId.Value);
 
         if (request.SpecialistId.HasValue)
             query = query.Where(s => s.SpecialistId == request.SpecialistId.Value);
+
+        if (!string.IsNullOrEmpty(request.Booked))
+        {
+            var booked = request.Booked.ToLowerInvariant();
+            if (booked == "unbooked")
+                query = query.Where(s => !s.IsBooked);
+            else if (booked == "booked")
+                query = query.Where(s => s.IsBooked);
+        }
 
         if (request.Date.HasValue)
         {
@@ -82,7 +91,8 @@ public class SlotService : ISlotService
                 SpecialistId = s.SpecialistId,
                 SpecialistName = s.Specialist.Name,
                 SpecialtyName = s.Specialist.Specialty.Name,
-                StartUtc = s.StartUtc
+                StartUtc = s.StartUtc,
+                IsBooked = s.IsBooked
             })
             .ToListAsync();
 

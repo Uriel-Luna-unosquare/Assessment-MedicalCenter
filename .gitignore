@@ -1,6 +1,10 @@
 # .NET build artifacts
 [Bb]in/
+**/bin/
 [Oo]obj/
+**/obj/
+obj/
+bin/
 *.dll
 *.exe
 *.cache

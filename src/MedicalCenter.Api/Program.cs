@@ -2,7 +2,6 @@ using MedicalCenter.Api.Data;
 using MedicalCenter.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Antiforgery;
 using OpenTelemetry.Trace;
 using OpenTelemetry.Resources;
 using Serilog;
@@ -41,20 +40,21 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 builder.Services.AddAuthorization();
-builder.Services.AddAntiforgery(options =>
-{
-    options.Cookie.Name = "MedicalCenter.XSRF";
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax;
-    options.HeaderName = "X-XSRF-TOKEN";
-});
 
 builder.Services.AddScoped<IPatientAuthService, PatientAuthService>();
 builder.Services.AddScoped<ISlotService, SlotService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 
 builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddProblemDetails();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAngular", p =>
+    {
+        p.WithOrigins("http://localhost:4200").AllowAnyMethod().AllowAnyHeader().AllowCredentials();
+    });
+});
 
 builder.Services.AddOpenTelemetry()
     .WithTracing(tracing =>
@@ -66,16 +66,6 @@ builder.Services.AddOpenTelemetry()
             .AddHttpClientInstrumentation()
             .AddConsoleExporter();
     });
-
-builder.Services.AddProblemDetails();
-
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAngular", p =>
-    {
-        p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
-    });
-});
 
 var app = builder.Build();
 
@@ -93,12 +83,6 @@ app.UseCors("AllowAngular");
 
 app.UseAuthentication();
 app.UseAuthorization();
-
-app.MapGet("/api/antiforgery/token", (IAntiforgery antiforgery, HttpContext context) =>
-{
-    var tokens = antiforgery.GetAndStoreTokens(context);
-    return Results.Ok(new { token = tokens.RequestToken });
-});
 
 app.MapGet("/openapi/v1.json", () =>
 {

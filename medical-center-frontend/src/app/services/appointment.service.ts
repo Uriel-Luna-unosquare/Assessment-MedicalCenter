@@ -3,7 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { BookRequest, Appointment, DashboardResponse } from '../models';
 
-const API_URL = 'http://localhost:5000';
+import { environment } from '../../environments/environment';
+
+const API_URL = environment.apiUrl;
 
 @Injectable({ providedIn: 'root' })
 export class AppointmentService {

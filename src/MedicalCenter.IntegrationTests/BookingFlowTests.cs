@@ -33,14 +33,6 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         client.DefaultRequestHeaders.Remove("Cookie");
         client.DefaultRequestHeaders.Add("Cookie", $"MedicalCenter.Auth={authCookie}");
 
-        // Get antiforgery token
-        var tokenResponse = await client.GetAsync("/api/antiforgery/token");
-        var tokenJson = await tokenResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var token = tokenJson.GetProperty("token").GetString()!;
-
-        client.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
-        client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", token);
-
         return (client, authCookie);
     }
 

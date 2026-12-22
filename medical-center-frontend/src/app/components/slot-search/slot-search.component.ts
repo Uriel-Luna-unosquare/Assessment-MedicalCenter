@@ -124,18 +124,24 @@ export class SlotSearchComponent {
 
   onSpecialtyChange() {
     this.searchRequest.specialistId = undefined;
+    this.searchRequest.page = 1;
     const specialtyId = this.searchRequest.specialtyId;
     this.slotService.getSpecialists(specialtyId).subscribe(s => this.specialists.set(s));
   }
 
   onDateChange() {
     this.searchRequest.date = this.searchRequestDate || undefined;
+    this.searchRequest.page = 1;
   }
 
   search() {
+    this.searchRequest.page = 1;
+    this.doSearch();
+  }
+
+  private doSearch() {
     this.loading.set(true);
     this.error.set('');
-    this.searchRequest.page = 1;
     this.slotService.search(this.searchRequest).subscribe({
       next: r => { this.results.set(r); this.loading.set(false); },
       error: err => { this.error.set(err?.title || 'Search failed'); this.loading.set(false); }
@@ -145,13 +151,13 @@ export class SlotSearchComponent {
   previousPage() {
     if (this.searchRequest.page > 1) {
       this.searchRequest.page--;
-      this.search();
+      this.doSearch();
     }
   }
 
   nextPage() {
     this.searchRequest.page++;
-    this.search();
+    this.doSearch();
   }
 
   book(slotId: number) {

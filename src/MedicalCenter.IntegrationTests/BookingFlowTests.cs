@@ -48,16 +48,6 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         return "";
     }
 
-    private static async Task<string> GetErrorBody(HttpResponseMessage response)
-    {
-        try
-        {
-            var body = await response.Content.ReadAsStringAsync();
-            return body;
-        }
-        catch { return ""; }
-    }
-
     [Fact]
     public async Task Booking_SlotShowsIsBookedFlagAfterBooking()
     {
@@ -328,42 +318,16 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
 
     private async Task EnsureSeededAsync()
     {
-        try
-        {
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite($"Data Source={_factory.DbPath}")
-                .Options;
-            using var db = new AppDbContext(options);
-            await db.Database.MigrateAsync();
-            await SeedData.SeedAsync(db);
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={_factory.DbPath}")
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.MigrateAsync();
+        await SeedData.SeedAsync(db);
 
-            // Clear all appointments and reset slot booking state for test isolation
-            var appointments = db.Appointments.ToList();
-            if (appointments.Count > 0)
-            {
-                db.Appointments.RemoveRange(appointments);
-                await db.SaveChangesAsync();
-            }
-            var cancelledAppointments = db.CancelledAppointments.ToList();
-            if (cancelledAppointments.Count > 0)
-            {
-                db.CancelledAppointments.RemoveRange(cancelledAppointments);
-                await db.SaveChangesAsync();
-            }
-            var slots = db.Slots.ToList();
-            foreach (var slot in slots)
-                slot.IsBooked = false;
-            if (slots.Any(s => s.IsBooked))
-                await db.SaveChangesAsync();
-
-            var count = await db.Specialties.CountAsync();
-            System.IO.File.AppendAllText(_factory.DbPath + ".seedlog", $"Seeded: specialties={count}{Environment.NewLine}");
-        }
-        catch (Exception ex)
-        {
-            System.IO.File.AppendAllText(_factory.DbPath + ".seedlog", $"ERROR: {ex}{Environment.NewLine}");
-            throw;
-        }
+        await db.CancelledAppointments.ExecuteDeleteAsync();
+        await db.Appointments.ExecuteDeleteAsync();
+        await db.Slots.ExecuteUpdateAsync(setters => setters.SetProperty(slot => slot.IsBooked, false));
     }
 }
 
@@ -385,25 +349,25 @@ public class MedicalCenterFactory : WebApplicationFactory<Program>
     }
 
 protected override void ConfigureWebHost(IWebHostBuilder builder)
-{
-    builder.ConfigureServices(services =>
     {
-        var dbContextDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(AppDbContext));
-        if (dbContextDescriptor != null)
-            services.Remove(dbContextDescriptor);
-
-        services.AddDbContext<AppDbContext>(options =>
+        builder.ConfigureServices(services =>
         {
-            options.UseSqlite($"Data Source={DbPath}");
-        });
-    });
+            var dbContextDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(AppDbContext));
+            if (dbContextDescriptor != null)
+                services.Remove(dbContextDescriptor);
 
-    builder.ConfigureAppConfiguration((context, config) =>
-    {
-        config.AddInMemoryCollection(new Dictionary<string, string>
-        {
-            ["ConnectionStrings:DefaultConnection"] = $"Data Source={DbPath}"
+            services.AddDbContext<AppDbContext>(options =>
+            {
+                options.UseSqlite($"Data Source={DbPath}");
+            });
         });
-    });
+
+        builder.ConfigureAppConfiguration((context, config) =>
+        {
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = $"Data Source={DbPath}"
+            });
+        });
     }
 }

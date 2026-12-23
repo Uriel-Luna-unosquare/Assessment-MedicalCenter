@@ -26,7 +26,6 @@ public class AuthController : ControllerBase
 
         return Ok(new LoginResponse
         {
-            Token = "cookie",
             Patient = new PatientDto
             {
                 Id = patient.Id,
@@ -41,7 +40,7 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync();
-        return Ok(new { message = "Signed out" });
+        return Ok(new MessageResponse { Message = "Signed out" });
     }
 
     [HttpGet("me")]
@@ -49,6 +48,10 @@ public class AuthController : ControllerBase
     {
         if (!User.Identity!.IsAuthenticated) return Unauthorized();
         var patientId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-        return Ok(new { patientId, email = User.FindFirst(ClaimTypes.Email)!.Value });
+        return Ok(new MeResponse
+        {
+            PatientId = patientId,
+            Email = User.FindFirst(ClaimTypes.Email)!.Value
+        });
     }
 }

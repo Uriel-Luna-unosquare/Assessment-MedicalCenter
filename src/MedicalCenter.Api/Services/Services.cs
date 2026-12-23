@@ -3,7 +3,6 @@ using MedicalCenter.Api.DTOs;
 using MedicalCenter.Api.Entities;
 using BCrypt.Net;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System.Security.Claims;
 
 namespace MedicalCenter.Api.Services;
@@ -20,12 +19,11 @@ public class PatientAuthService : IPatientAuthService
 
     public PatientAuthService(AppDbContext db) => _db = db;
 
-    public Task<Patient?> ValidateCredentials(string email, string password)
+    public async Task<Patient?> ValidateCredentials(string email, string password)
     {
-        var patient = _db.Patients.FirstOrDefault(p => p.Email == email);
-        if (patient == null) return Task.FromResult<Patient?>(null);
-        var valid = BCrypt.Net.BCrypt.Verify(password, patient.PasswordHash);
-        return Task.FromResult(valid ? patient : (Patient?)null);
+        var patient = await _db.Patients.FirstOrDefaultAsync(p => p.Email == email);
+        if (patient is null) return null;
+        return BCrypt.Net.BCrypt.Verify(password, patient.PasswordHash) ? patient : null;
     }
 
     public ClaimsPrincipal CreatePrincipal(Patient patient)

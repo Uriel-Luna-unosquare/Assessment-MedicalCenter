@@ -1,9 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AppointmentService } from '../../services/appointment.service';
-import { AuthService } from '../../services/auth.service';
 import { DashboardResponse, Appointment } from '../../models';
+import { formatDateTime as formatDateTimeValue, formatOptional as formatOptionalValue } from '../../utils/date-format';
 
 @Component({
   selector: 'app-dashboard',
@@ -18,9 +18,7 @@ export class DashboardComponent {
   loading = signal(true);
 
   constructor(
-    private appointmentService: AppointmentService,
-    private authService: AuthService,
-    private router: Router
+    private appointmentService: AppointmentService
   ) {
     this.loadDashboard();
   }
@@ -45,11 +43,6 @@ export class DashboardComponent {
     });
   }
 
-  formatDateTime(utc: string): string {
-    return new Date(utc).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
-
-  formatOptional(value: string | null | undefined): string {
-    return value ? this.formatDateTime(value) : '—';
-  }
+  readonly formatDateTime = formatDateTimeValue;
+  readonly formatOptional = formatOptionalValue;
 }

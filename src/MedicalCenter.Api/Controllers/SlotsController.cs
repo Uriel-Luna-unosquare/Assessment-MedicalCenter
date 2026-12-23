@@ -74,6 +74,3 @@ public class SlotsController : ControllerBase
         return Ok(specialists);
     }
 }
-
-public record SpecialtyDto(int Id, string Name);
-public record SpecialistDto(int Id, string Name, int SpecialtyId, string SpecialtyName, string Shift);

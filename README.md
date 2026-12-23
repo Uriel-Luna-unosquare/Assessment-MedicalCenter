@@ -12,9 +12,9 @@ Key routes and status codes:
 - `POST /api/auth/login` — signs a patient in and issues an auth cookie; returns `200` on success or `401` for bad credentials.
 - `POST /api/auth/logout` — clears the session; returns `200`.
 - `GET /api/auth/me` — returns the current patient; `401` when unauthenticated.
-- `GET /api/slots?specialtyId=&specialistId=&date=&booked=&page=&pageSize=` — searches available slots. `booked` is `all` (unbooked + the current patient's own bookings), `unbooked`, or `booked` (only the current patient's bookings). Returns `200`.
+- `GET /api/slots?specialtyId=&specialistId=&date=&booked=&page=&pageSize=` — searches available slots. `booked` is `all` (every slot), `unbooked`, or `booked` (only the current patient's bookings); `IsBooked` is true only for the current patient's own bookings. Returns `200`.
 - `GET /api/slots/specialties` and `GET /api/slots/specialists` — lookup data for the filters; `401` when unauthenticated.
-- `POST /api/appointments` — books a slot with a body `{ slotId }`. Returns `201` with the created appointment, or `409` with a ProblemDetails-style body (`{ title, status }`) when the slot is no longer available.
+- `POST /api/appointments` — books a slot with a body `{ slotId }`. Returns `201` with the created appointment, or `409` with an error body (`{ title, status }`) when the slot is no longer available.
 - `DELETE /api/appointments/{id}` — cancels the patient's own appointment; `204` on success, `403` for another patient's appointment, `404` if not found.
 - `GET /api/appointments/dashboard` — returns the patient's upcoming and cancelled appointments; `401` when unauthenticated.
 

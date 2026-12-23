@@ -22,7 +22,7 @@ public class AppointmentsController : ControllerBase
     public async Task<ActionResult<AppointmentDto>> Book([FromBody] BookRequest request)
     {
         var (success, appointment, error) = await _booking.BookAsync(CurrentPatientId, request.SlotId);
-        if (!success)
+        if (!success || appointment is null)
             return Conflict(new { title = error, status = 409 });
         return Created($"/api/appointments/{appointment.Id}", appointment);
     }

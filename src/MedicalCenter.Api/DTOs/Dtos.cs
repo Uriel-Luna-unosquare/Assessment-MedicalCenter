@@ -8,9 +8,22 @@ public class LoginRequest
 
 public class LoginResponse
 {
-    public string Token { get; set; } = string.Empty;
     public PatientDto Patient { get; set; } = null!;
 }
+
+public class MeResponse
+{
+    public int PatientId { get; set; }
+    public string Email { get; set; } = string.Empty;
+}
+
+public class MessageResponse
+{
+    public string Message { get; set; } = string.Empty;
+}
+
+public record SpecialtyDto(int Id, string Name);
+public record SpecialistDto(int Id, string Name, int SpecialtyId, string SpecialtyName, string Shift);
 
 public class PatientDto
 {

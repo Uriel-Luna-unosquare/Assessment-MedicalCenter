@@ -1,11 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { SlotService } from '../../services/slot.service';
 import { AppointmentService } from '../../services/appointment.service';
 import { AuthService } from '../../services/auth.service';
-import { SlotsSearchRequest, SlotsSearchResponse, Slot, Specialty, Specialist, Appointment } from '../../models';
+import { SlotsSearchRequest, SlotsSearchResponse, Specialty, Specialist, Appointment } from '../../models';
+import { formatDateTime as formatDateTimeValue, formatOptional as formatOptionalValue } from '../../utils/date-format';
 
 type Tab = 'slots' | 'appointments' | 'cancelled';
 
@@ -46,8 +47,7 @@ export class SlotSearchComponent {
   constructor(
     private slotService: SlotService,
     private appointmentService: AppointmentService,
-    authService: AuthService,
-    private router: Router
+    authService: AuthService
   ) {
     this.authService = authService;
     slotService.getSpecialties().subscribe(s => this.specialties.set(s));
@@ -72,11 +72,6 @@ export class SlotSearchComponent {
     this.loadDashboard();
   }
 
-  showBookedModal() {
-    this.error.set('');
-    this.showUnavailableModal.set(true);
-  }
-
   loadDashboard() {
     this.appointmentService.dashboard().subscribe({
       next: d => {
@@ -95,10 +90,6 @@ export class SlotSearchComponent {
 
   onDateChange() {
     this.searchRequest.date = this.searchRequestDate || undefined;
-    this.searchRequest.page = 1;
-  }
-
-  onCancelledDateChange() {
     this.searchRequest.page = 1;
   }
 
@@ -165,38 +156,18 @@ export class SlotSearchComponent {
     });
   }
 
-  formatDateTime(utc: string): string {
-    return new Date(utc).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
+  readonly formatDateTime = formatDateTimeValue;
+  readonly formatOptional = formatOptionalValue;
 
-  formatOptional(value: string | null | undefined): string {
-    return value ? this.formatDateTime(value) : '—';
+  private sameDay(iso: string, date: string): boolean {
+    return new Date(iso).toISOString().split('T')[0] === date;
   }
 
   get filteredCancelled() {
-    if (!this.cancelledDateFilter) return this.cancelled();
-    const date = this.cancelledDateFilter;
-    return this.cancelled().filter(a => {
-      const slotDate = new Date(a.startUtc).toISOString().split('T')[0];
-      return slotDate === date;
-    });
+    return this.cancelled().filter(a => !this.cancelledDateFilter || this.sameDay(a.startUtc, this.cancelledDateFilter));
   }
 
   get filteredUpcoming() {
-    let list = this.upcoming();
-    if (this.searchRequest.specialtyId != null) {
-      // Need specialty name matching - filter by specialtyId isn't directly on appointment
-      // Filter by specialist name matching is complex without specialty lookup; keep all for now
-    }
-    return list.filter(a => {
-      if (this.searchRequest.specialistId != null) {
-        // Can't match specialistId directly on appointment DTO; keep all
-      }
-      if (this.searchRequestDate) {
-        const slotDate = new Date(a.startUtc).toISOString().split('T')[0];
-        if (slotDate !== this.searchRequestDate) return false;
-      }
-      return true;
-    });
+    return this.upcoming().filter(a => !this.searchRequestDate || this.sameDay(a.startUtc, this.searchRequestDate));
   }
 }

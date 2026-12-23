@@ -10,7 +10,6 @@ const API_URL = environment.apiUrl;
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private currentPatientSubject = new BehaviorSubject<Patient | null>(null);
-  currentPatient$ = this.currentPatientSubject.asObservable();
 
   constructor(private http: HttpClient) {
     const stored = sessionStorage.getItem('medical_center_patient');

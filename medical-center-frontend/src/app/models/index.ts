@@ -24,7 +24,6 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
-  token: string;
   patient: Patient;
 }
 
@@ -72,9 +71,4 @@ export interface Appointment {
 export interface DashboardResponse {
   upcoming: Appointment[];
   cancelled: Appointment[];
-}
-
-export interface ApiError {
-  title: string;
-  status: number;
 }

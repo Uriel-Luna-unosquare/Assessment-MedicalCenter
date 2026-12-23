@@ -1,5 +1,7 @@
 using MedicalCenter.Api.Data;
 using MedicalCenter.Api.Services;
+using MedicalCenter.Api.Middleware;
+using MedicalCenter.Api.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using OpenTelemetry.Trace;
@@ -47,6 +49,11 @@ builder.Services.AddScoped<IBookingService, BookingService>();
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<CookieSecurityDocumentTransformer>();
+    options.AddOperationTransformer<AuthorizedOperationTransformer>();
+});
 
 builder.Services.AddCors(options =>
 {
@@ -69,43 +76,15 @@ builder.Services.AddOpenTelemetry()
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseDeveloperExceptionPage();
-}
-else
-{
-    app.UseExceptionHandler();
-}
-app.UseStatusCodePages();
+app.UseExceptionHandler();
+app.UseProblemDetails();
 
 app.UseCors("AllowAngular");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/openapi/v1.json", () =>
-{
-    var openapi = new
-    {
-        openapi = "3.0.0",
-        info = new { title = "Medical Center API", version = "v1", description = "Patient booking flow" },
-        servers = new[] { new { url = "/" } },
-        paths = new Dictionary<string, object>
-        {
-            ["/api/auth/login"] = new { post = new { summary = "Patient sign-in" } },
-            ["/api/auth/logout"] = new { post = new { summary = "Sign out" } },
-            ["/api/auth/me"] = new { get = new { summary = "Current patient" } },
-            ["/api/slots"] = new { get = new { summary = "Search available slots" } },
-            ["/api/appointments"] = new { post = new { summary = "Book a slot" } },
-            ["/api/appointments/{id}"] = new { delete = new { summary = "Cancel an appointment" } },
-            ["/api/appointments/dashboard"] = new { get = new { summary = "Patient dashboard" } }
-        },
-        components = new { schemas = new { } }
-    };
-    return Results.Json(openapi);
-});
-
+app.MapOpenApi();
 app.MapControllers();
 
 using (var scope = app.Services.CreateScope())

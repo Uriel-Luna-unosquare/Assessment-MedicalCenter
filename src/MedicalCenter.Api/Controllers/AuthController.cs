@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MedicalCenter.Api.DTOs;
 using MedicalCenter.Api.Services;
@@ -15,11 +16,19 @@ public class AuthController : ControllerBase
     public AuthController(IPatientAuthService auth) => _auth = auth;
 
     [HttpPost("login")]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         var patient = await _auth.ValidateCredentials(request.Email, request.Password);
         if (patient == null)
-            return Unauthorized(new { title = "Invalid credentials", status = 401 });
+        {
+            return Problem(
+                detail: "The email or password is incorrect.",
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Invalid credentials",
+                type: "https://medical-center.example/errors/invalid-credentials");
+        }
 
         var principal = _auth.CreatePrincipal(patient);
         await HttpContext.SignInAsync(principal);
@@ -37,6 +46,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
+    [ProducesResponseType(typeof(MessageResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync();
@@ -44,9 +54,11 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
-    public IActionResult Me()
+    [Authorize]
+    [ProducesResponseType(typeof(MeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<MeResponse>> Me()
     {
-        if (!User.Identity!.IsAuthenticated) return Unauthorized();
         var patientId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         return Ok(new MeResponse
         {

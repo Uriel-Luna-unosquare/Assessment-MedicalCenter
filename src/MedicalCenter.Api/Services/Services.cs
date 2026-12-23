@@ -111,8 +111,8 @@ public class SlotService : ISlotService
 
 public interface IBookingService
 {
-    Task<(bool Success, AppointmentDto? Appointment, string? Error)> BookAsync(int patientId, int slotId);
-    Task<(bool Success, string? Error)> CancelAsync(int patientId, int appointmentId);
+    Task<OperationResult<AppointmentDto>> BookAsync(int patientId, int slotId);
+    Task<OperationResult<bool>> CancelAsync(int patientId, int appointmentId);
     Task<DashboardResponse> GetDashboardAsync(int patientId);
 }
 
@@ -122,15 +122,15 @@ public class BookingService : IBookingService
 
     public BookingService(AppDbContext db) => _db = db;
 
-    public async Task<(bool Success, AppointmentDto? Appointment, string? Error)> BookAsync(int patientId, int slotId)
+    public async Task<OperationResult<AppointmentDto>> BookAsync(int patientId, int slotId)
     {
         var slot = await _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
             .FirstOrDefaultAsync(s => s.Id == slotId);
 
-        if (slot == null) return (false, null, "Slot not found.");
+        if (slot is null) return OperationResult<AppointmentDto>.Fail(BookingError.SlotNotFound, "Slot not found.");
         if (slot.IsBooked || slot.StartUtc <= DateTime.UtcNow)
-            return (false, null, "Slot is no longer available.");
+            return OperationResult<AppointmentDto>.Fail(BookingError.SlotUnavailable, "Slot is no longer available.");
 
         var appointment = new Appointment
         {
@@ -147,7 +147,7 @@ public class BookingService : IBookingService
         }
         catch (DbUpdateException)
         {
-            return (false, null, "Slot is no longer available.");
+            return OperationResult<AppointmentDto>.Fail(BookingError.SlotUnavailable, "Slot is no longer available.");
         }
 
         var dto = new AppointmentDto
@@ -160,19 +160,19 @@ public class BookingService : IBookingService
             State = appointment.State.ToString(),
             BookedAt = appointment.BookedAt
         };
-        return (true, dto, null);
+        return OperationResult<AppointmentDto>.Ok(dto);
     }
 
-    public async Task<(bool Success, string? Error)> CancelAsync(int patientId, int appointmentId)
+    public async Task<OperationResult<bool>> CancelAsync(int patientId, int appointmentId)
     {
         var appointment = await _db.Appointments
             .Include(a => a.Slot)
             .FirstOrDefaultAsync(a => a.Id == appointmentId);
 
-        if (appointment == null) return (false, "Appointment not found.");
-        if (appointment.PatientId != patientId) return (false, "You can only cancel your own appointments.");
+        if (appointment is null) return OperationResult<bool>.Fail(BookingError.AppointmentNotFound, "Appointment not found.");
+        if (appointment.PatientId != patientId) return OperationResult<bool>.Fail(BookingError.NotOwner, "You can only cancel your own appointments.");
         if (appointment.State != AppointmentState.Confirmed)
-            return (false, "Only confirmed appointments can be cancelled.");
+            return OperationResult<bool>.Fail(BookingError.NotConfirmed, "Only confirmed appointments can be cancelled.");
 
         var slot = appointment.Slot;
 
@@ -190,7 +190,7 @@ public class BookingService : IBookingService
         if (slot != null) slot.IsBooked = false;
 
         await _db.SaveChangesAsync();
-        return (true, null);
+        return OperationResult<bool>.Ok(true);
     }
 
     public async Task<DashboardResponse> GetDashboardAsync(int patientId)

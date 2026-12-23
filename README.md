@@ -14,11 +14,12 @@ Key routes and status codes:
 - `GET /api/auth/me` — returns the current patient; `401` when unauthenticated.
 - `GET /api/slots?specialtyId=&specialistId=&date=&booked=&page=&pageSize=` — searches available slots. `booked` is `all` (every slot), `unbooked`, or `booked` (only the current patient's bookings); `IsBooked` is true only for the current patient's own bookings. Returns `200`.
 - `GET /api/slots/specialties` and `GET /api/slots/specialists` — lookup data for the filters; `401` when unauthenticated.
-- `POST /api/appointments` — books a slot with a body `{ slotId }`. Returns `201` with the created appointment, or `409` with an error body (`{ title, status }`) when the slot is no longer available.
-- `DELETE /api/appointments/{id}` — cancels the patient's own appointment; `204` on success, `403` for another patient's appointment, `404` if not found.
+- `POST /api/appointments` — books a slot with a body `{ slotId }`. Returns `201` with the created appointment, or `404` if the slot does not exist and `409` with a `ProblemDetails` body (`application/problem+json`) when the slot is no longer available.
+- `DELETE /api/appointments/{id}` — cancels the patient's own appointment; `204` on success, `401` when unauthenticated, `403` for another patient's appointment, `404` if not found. Error responses are `ProblemDetails`.
 - `GET /api/appointments/dashboard` — returns the patient's upcoming and cancelled appointments; `401` when unauthenticated.
+- `GET /openapi/v1.json` — the generated OpenAPI 3.1.1 document (built from the controllers and DTOs). Cookie-authenticated operations declare a `MedicalCenter.Auth` cookie security scheme.
 
-The status codes follow HTTP semantics deliberately: `201` for a successful creation, `204` for a successful delete with no body, `401` for missing/invalid auth, `403` for a valid auth but forbidden action, and `409` for a conflicting state (slot already booked). Authentication is cookie-based, and `[Authorize]` is applied to every endpoint that requires a signed-in patient.
+The status codes follow HTTP semantics deliberately: `201` for a successful creation, `204` for a successful delete with no body, `401` for missing/invalid auth, `403` for a valid auth but forbidden action, and `409` for a conflicting state (slot already booked). Every error response is a `ProblemDetails` document (`application/problem+json`) with `type`, `title`, `status`, and `detail`. Authentication is cookie-based, and `[Authorize]` is applied to every endpoint that requires a signed-in patient.
 
 ### Data ownership
 

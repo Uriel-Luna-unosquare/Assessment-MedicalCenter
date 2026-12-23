@@ -27,6 +27,8 @@ public class SlotsController : ControllerBase
         int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : (int?)null;
 
     [HttpGet]
+    [ProducesResponseType(typeof(SlotsSearchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<SlotsSearchResponse>> Search(
         [FromQuery] string? specialtyId,
         [FromQuery] string? specialistId,
@@ -51,6 +53,8 @@ public class SlotsController : ControllerBase
     }
 
     [HttpGet("specialties")]
+    [ProducesResponseType(typeof(List<SpecialtyDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<SpecialtyDto>>> GetSpecialties()
     {
         var specialties = await _db.Specialties
@@ -61,6 +65,8 @@ public class SlotsController : ControllerBase
     }
 
     [HttpGet("specialists")]
+    [ProducesResponseType(typeof(List<SpecialistDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<SpecialistDto>>> GetSpecialists([FromQuery] int? specialtyId)
     {
         var query = _db.Specialists.Include(s => s.Specialty).AsQueryable();

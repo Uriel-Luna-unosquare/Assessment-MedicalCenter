@@ -48,6 +48,17 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         return "";
     }
 
+    private static async Task<JsonElement> ReadProblemDetailsAsync(HttpResponseMessage response)
+    {
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.TryGetProperty("type", out _));
+        Assert.True(body.TryGetProperty("title", out _));
+        Assert.True(body.TryGetProperty("status", out var status));
+        Assert.Equal((int)response.StatusCode, status.GetInt32());
+        return body;
+    }
+
     [Fact]
     public async Task Booking_SlotShowsIsBookedFlagAfterBooking()
     {
@@ -161,6 +172,62 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
     }
 
     [Fact]
+    public async Task UnknownRoute_Returns404ProblemDetails()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/does-not-exist");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("Not Found", problem.GetProperty("title").GetString());
+        Assert.Equal("The requested resource was not found.", problem.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task OpenApi_Document_IsGeneratedFromControllers()
+    {
+        using var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+        Assert.Equal("3.1.1", root.GetProperty("openapi").GetString());
+
+        var paths = root.GetProperty("paths");
+        foreach (var path in new[]
+        {
+            "/api/auth/login",
+            "/api/auth/logout",
+            "/api/auth/me",
+            "/api/slots",
+            "/api/slots/specialties",
+            "/api/slots/specialists",
+            "/api/appointments",
+            "/api/appointments/{appointmentId}",
+            "/api/appointments/dashboard"
+        })
+        {
+            Assert.True(paths.TryGetProperty(path, out _), path);
+        }
+
+        var schemas = root.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("AppointmentDto", out _));
+        Assert.True(schemas.TryGetProperty("SlotsSearchResponse", out _));
+        Assert.True(schemas.TryGetProperty("ProblemDetails", out _));
+
+        var securitySchemes = root.GetProperty("components").GetProperty("securitySchemes");
+        Assert.True(securitySchemes.TryGetProperty("cookie", out _));
+
+        Assert.True(paths.GetProperty("/api/slots").GetProperty("get").TryGetProperty("security", out _));
+        Assert.True(paths.GetProperty("/api/auth/me").GetProperty("get").TryGetProperty("security", out _));
+        Assert.False(paths.GetProperty("/api/auth/login").GetProperty("post").TryGetProperty("security", out _));
+    }
+
+    [Fact]
     public async Task AlreadyBooked_BookingSameSlot_Returns409()
     {
         await EnsureSeededAsync();
@@ -174,8 +241,82 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
 
         var bookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
         Assert.Equal(HttpStatusCode.Conflict, bookResponse.StatusCode);
-        var errorBody = await bookResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(409, errorBody.GetProperty("status").GetInt32());
+        var problem = await ReadProblemDetailsAsync(bookResponse);
+        Assert.Equal("Conflict", problem.GetProperty("title").GetString());
+        Assert.Equal("Slot is no longer available.", problem.GetProperty("detail").GetString());
+        Assert.Equal("https://medical-center.example/errors/SlotUnavailable", problem.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Book_NonExistentSlot_Returns404ProblemDetails()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var response = await client.PostAsJsonAsync("/api/appointments", new BookRequest(999999));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("Resource not found", problem.GetProperty("title").GetString());
+        Assert.Equal("Slot not found.", problem.GetProperty("detail").GetString());
+        Assert.Equal("https://medical-center.example/errors/SlotNotFound", problem.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Cancel_NonExistentAppointment_Returns404ProblemDetails()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var response = await client.DeleteAsync("/api/appointments/999999");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("Resource not found", problem.GetProperty("title").GetString());
+        Assert.Equal("Appointment not found.", problem.GetProperty("detail").GetString());
+        Assert.Equal("https://medical-center.example/errors/AppointmentNotFound", problem.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Login_InvalidCredentials_ReturnsProblemDetails()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("maria@example.com", "wrong-password"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("Invalid credentials", problem.GetProperty("title").GetString());
+        Assert.Equal("The email or password is incorrect.", problem.GetProperty("detail").GetString());
+        Assert.Equal("https://medical-center.example/errors/invalid-credentials", problem.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task ProtectedEndpoints_WithoutCookie_Return401ProblemDetails()
+    {
+        using var client = _factory.CreateClient();
+        var requests = new (HttpMethod Method, string Path)[]
+        {
+            (HttpMethod.Get, "/api/slots"),
+            (HttpMethod.Get, "/api/slots/specialties"),
+            (HttpMethod.Get, "/api/slots/specialists"),
+            (HttpMethod.Get, "/api/appointments/dashboard"),
+            (HttpMethod.Delete, "/api/appointments/1"),
+            (HttpMethod.Post, "/api/appointments"),
+            (HttpMethod.Get, "/api/auth/me")
+        };
+
+        foreach (var (method, path) in requests)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (method == HttpMethod.Post)
+                request.Content = JsonContent.Create(new { slotId = 1 });
+
+            using var response = await client.SendAsync(request);
+            Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"Expected 401 for {path}.");
+            var problem = await ReadProblemDetailsAsync(response);
+            Assert.Equal(401, problem.GetProperty("status").GetInt32());
+        }
     }
 
     [Fact]
@@ -249,6 +390,10 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
 
         var cancelResponse = await client2.DeleteAsync($"/api/appointments/{appointment!.Id}");
         Assert.Equal(HttpStatusCode.Forbidden, cancelResponse.StatusCode);
+        var problem = await ReadProblemDetailsAsync(cancelResponse);
+        Assert.Equal("Forbidden", problem.GetProperty("title").GetString());
+        Assert.Equal("You can only cancel your own appointments.", problem.GetProperty("detail").GetString());
+        Assert.Equal("https://medical-center.example/errors/NotOwner", problem.GetProperty("type").GetString());
     }
 
     [Fact]

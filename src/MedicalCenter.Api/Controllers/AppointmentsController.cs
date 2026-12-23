@@ -19,30 +19,55 @@ public class AppointmentsController : ControllerBase
         int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
     [HttpPost]
+    [ProducesResponseType(typeof(AppointmentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AppointmentDto>> Book([FromBody] BookRequest request)
     {
-        var (success, appointment, error) = await _booking.BookAsync(CurrentPatientId, request.SlotId);
-        if (!success || appointment is null)
-            return Conflict(new { title = error, status = 409 });
-        return Created($"/api/appointments/{appointment.Id}", appointment);
+        var result = await _booking.BookAsync(CurrentPatientId, request.SlotId);
+        if (!result.Success) return ProblemFor(result.Error!.Value, result.Message!);
+        return Created($"/api/appointments/{result.Value.Id}", result.Value);
     }
 
     [HttpDelete("{appointmentId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(int appointmentId)
     {
-        var (success, error) = await _booking.CancelAsync(CurrentPatientId, appointmentId);
-        if (!success)
-        {
-            var status = error == "Appointment not found." ? 404 : 403;
-            return StatusCode(status, new { title = error, status });
-        }
+        var result = await _booking.CancelAsync(CurrentPatientId, appointmentId);
+        if (!result.Success) return ProblemFor(result.Error!.Value, result.Message!);
         return NoContent();
     }
 
     [HttpGet("dashboard")]
+    [ProducesResponseType(typeof(DashboardResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<DashboardResponse>> GetDashboard()
     {
         var dashboard = await _booking.GetDashboardAsync(CurrentPatientId);
         return Ok(dashboard);
+    }
+
+    private ObjectResult ProblemFor(BookingError error, string message)
+    {
+        var (status, title, type) = error switch
+        {
+            BookingError.SlotNotFound or BookingError.AppointmentNotFound =>
+                (StatusCodes.Status404NotFound, "Resource not found", $"https://medical-center.example/errors/{error}"),
+            BookingError.NotOwner =>
+                (StatusCodes.Status403Forbidden, "Forbidden", $"https://medical-center.example/errors/{error}"),
+            _ =>
+                (StatusCodes.Status409Conflict, "Conflict", $"https://medical-center.example/errors/{error}")
+        };
+
+        return Problem(
+            detail: message,
+            statusCode: status,
+            title: title,
+            type: type);
     }
 }

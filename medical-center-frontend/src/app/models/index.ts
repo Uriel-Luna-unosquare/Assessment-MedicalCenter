@@ -39,8 +39,8 @@ export interface Slot {
 }
 
 export interface SlotsSearchRequest {
-  specialtyId?: number;
-  specialistId?: number;
+  specialtyId?: number | null;
+  specialistId?: number | null;
   date?: string;
   booked?: string;
   page: number;

@@ -89,11 +89,18 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         await EnsureSeededAsync();
         var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
 
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
+        var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        var slotId = searchResult!.Slots[0].Id;
+
+        var bookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
+        bookResponse.EnsureSuccessStatusCode();
+
         var response = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=booked");
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         Assert.NotNull(result);
-        Assert.All(result.Slots, s => Assert.True(s.IsBooked));
+        Assert.Contains(result.Slots, s => s.Id == slotId && s.IsBooked);
     }
 
     [Fact]
@@ -107,6 +114,47 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         var result = await response.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         Assert.NotNull(result);
         Assert.All(result.Slots, s => Assert.False(s.IsBooked));
+    }
+
+    [Fact]
+    public async Task Search_OtherUsersBookedSlotsAreHidden()
+    {
+        await EnsureSeededAsync();
+
+        var (mariaClient, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+        var mariaSearch = await mariaClient.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
+        var mariaResult = await mariaSearch.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        var slotId = mariaResult!.Slots[0].Id;
+
+        var mariaBookResponse = await mariaClient.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
+        mariaBookResponse.EnsureSuccessStatusCode();
+
+        var (luisClient, _) = await CreateAuthenticatedClientAsync(2, "luis@example.com", "Password123!");
+        var luisSearch = await luisClient.GetAsync("/api/slots?page=1&pageSize=20&booked=all");
+        luisSearch.EnsureSuccessStatusCode();
+        var luisResult = await luisSearch.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(luisResult);
+        Assert.DoesNotContain(luisResult.Slots, s => s.Id == slotId);
+    }
+
+    [Fact]
+    public async Task Search_OwnBookedSlotsVisibleToOwner()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
+        var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        var slotId = searchResult!.Slots[0].Id;
+
+        var bookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
+        bookResponse.EnsureSuccessStatusCode();
+
+        var allSearch = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=all");
+        allSearch.EnsureSuccessStatusCode();
+        var allResult = await allSearch.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        Assert.NotNull(allResult);
+        Assert.Contains(allResult.Slots, s => s.Id == slotId && s.IsBooked);
     }
 
     [Fact]
@@ -255,6 +303,20 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
             using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
             await SeedData.SeedAsync(db);
+
+            // Clear all appointments and reset slot booking state for test isolation
+            var appointments = db.Appointments.ToList();
+            if (appointments.Count > 0)
+            {
+                db.Appointments.RemoveRange(appointments);
+                await db.SaveChangesAsync();
+            }
+            var slots = db.Slots.ToList();
+            foreach (var slot in slots)
+                slot.IsBooked = false;
+            if (slots.Any(s => s.IsBooked))
+                await db.SaveChangesAsync();
+
             var count = await db.Specialties.CountAsync();
             System.IO.File.AppendAllText(_factory.DbPath + ".seedlog", $"Seeded: specialties={count}{Environment.NewLine}");
         }

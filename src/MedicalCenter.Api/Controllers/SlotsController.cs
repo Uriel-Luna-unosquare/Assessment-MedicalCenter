@@ -1,14 +1,17 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MedicalCenter.Api.DTOs;
 using MedicalCenter.Api.Services;
 using MedicalCenter.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using MedicalCenter.Api.Data;
+using System.Security.Claims;
 
 namespace MedicalCenter.Api.Controllers;
 
 [ApiController]
 [Route("api/slots")]
+[Authorize]
 public class SlotsController : ControllerBase
 {
     private readonly ISlotService _slotService;
@@ -19,6 +22,9 @@ public class SlotsController : ControllerBase
         _slotService = slotService;
         _db = db;
     }
+
+    private int? CurrentPatientId =>
+        int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : (int?)null;
 
     [HttpGet]
     public async Task<ActionResult<SlotsSearchResponse>> Search(
@@ -40,7 +46,7 @@ public class SlotsController : ControllerBase
             Booked = booked,
             Page = page,
             PageSize = pageSize
-        });
+        }, CurrentPatientId);
         return Ok(response);
     }
 

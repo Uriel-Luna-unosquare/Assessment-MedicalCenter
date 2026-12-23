@@ -43,7 +43,7 @@ public class PatientAuthService : IPatientAuthService
 
 public interface ISlotService
 {
-    Task<SlotsSearchResponse> SearchAsync(SlotsSearchRequest request);
+    Task<SlotsSearchResponse> SearchAsync(SlotsSearchRequest request, int? currentPatientId = null);
 }
 
 public class SlotService : ISlotService
@@ -52,12 +52,14 @@ public class SlotService : ISlotService
 
     public SlotService(AppDbContext db) => _db = db;
 
-    public async Task<SlotsSearchResponse> SearchAsync(SlotsSearchRequest request)
+    public async Task<SlotsSearchResponse> SearchAsync(SlotsSearchRequest request, int? currentPatientId = null)
     {
         var now = DateTime.UtcNow;
         var query = _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
-            .Where(s => s.StartUtc > now);
+            .Include(s => s.Appointment)
+            .Where(s => s.StartUtc > now)
+            .Where(s => !s.IsBooked || (s.Appointment != null && s.Appointment.PatientId == currentPatientId));
 
         if (request.SpecialtyId.HasValue)
             query = query.Where(s => s.Specialist.SpecialtyId == request.SpecialtyId.Value);
@@ -71,7 +73,7 @@ public class SlotService : ISlotService
             if (booked == "unbooked")
                 query = query.Where(s => !s.IsBooked);
             else if (booked == "booked")
-                query = query.Where(s => s.IsBooked);
+                query = query.Where(s => s.IsBooked && s.Appointment != null && s.Appointment.PatientId == currentPatientId);
         }
 
         if (request.Date.HasValue)
@@ -92,7 +94,7 @@ public class SlotService : ISlotService
                 SpecialistName = s.Specialist.Name,
                 SpecialtyName = s.Specialist.Specialty.Name,
                 StartUtc = s.StartUtc,
-                IsBooked = s.IsBooked
+                IsBooked = s.IsBooked && s.Appointment != null && s.Appointment.PatientId == currentPatientId
             })
             .ToListAsync();
 

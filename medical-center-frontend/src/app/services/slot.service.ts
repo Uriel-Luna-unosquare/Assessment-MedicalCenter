@@ -26,9 +26,9 @@ export class SlotService {
     return this.http.get<Specialty[]>(`${API_URL}/api/slots/specialties`);
   }
 
-  getSpecialists(specialtyId?: number): Observable<Specialist[]> {
+  getSpecialists(specialtyId?: number | null): Observable<Specialist[]> {
     let params = new HttpParams();
-    if (specialtyId !== undefined) params = params.set('specialtyId', specialtyId.toString());
+    if (specialtyId != null) params = params.set('specialtyId', specialtyId.toString());
     return this.http.get<Specialist[]>(`${API_URL}/api/slots/specialists`, { params });
   }
 }

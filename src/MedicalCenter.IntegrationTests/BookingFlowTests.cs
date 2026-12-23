@@ -211,6 +211,39 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
     }
 
     [Fact]
+    public async Task Booking_RebookAfterCancellation_Succeeds()
+    {
+        await EnsureSeededAsync();
+        var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
+
+        var searchResponse = await client.GetAsync("/api/slots?page=1&pageSize=5&booked=unbooked");
+        searchResponse.EnsureSuccessStatusCode();
+        var searchResult = await searchResponse.Content.ReadFromJsonAsync<SlotsSearchResponse>();
+        var slotId = searchResult!.Slots[0].Id;
+
+        var firstBooking = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
+        firstBooking.EnsureSuccessStatusCode();
+        var firstAppointment = await firstBooking.Content.ReadFromJsonAsync<AppointmentDto>();
+
+        var cancelResponse = await client.DeleteAsync($"/api/appointments/{firstAppointment!.Id}");
+        cancelResponse.EnsureSuccessStatusCode();
+
+        var rebookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
+        Assert.Equal(HttpStatusCode.Created, rebookResponse.StatusCode);
+        var renewedAppointment = await rebookResponse.Content.ReadFromJsonAsync<AppointmentDto>();
+        Assert.NotEqual(firstAppointment.Id, renewedAppointment!.Id);
+
+        var dashboardResponse = await client.GetAsync("/api/appointments/dashboard");
+        dashboardResponse.EnsureSuccessStatusCode();
+        var dashboard = await dashboardResponse.Content.ReadFromJsonAsync<DashboardResponse>();
+
+        Assert.Contains(dashboard!.Upcoming, a => a.Id == renewedAppointment.Id);
+        var cancelled = dashboard.Cancelled.Single(a => a.Id == firstAppointment.Id);
+        Assert.Equal("Cancelled", cancelled.State);
+        Assert.NotNull(cancelled.CancelledAt);
+    }
+
+    [Fact]
     public async Task Ownership_PatientCancelsAnotherPatientsAppointment_Returns403()
     {
         await EnsureSeededAsync();
@@ -311,6 +344,12 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
                 db.Appointments.RemoveRange(appointments);
                 await db.SaveChangesAsync();
             }
+            var cancelledAppointments = db.CancelledAppointments.ToList();
+            if (cancelledAppointments.Count > 0)
+            {
+                db.CancelledAppointments.RemoveRange(cancelledAppointments);
+                await db.SaveChangesAsync();
+            }
             var slots = db.Slots.ToList();
             foreach (var slot in slots)
                 slot.IsBooked = false;
@@ -330,7 +369,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
 
 public record LoginRequest(string Email, string Password);
 public record BookRequest(int SlotId);
-public record AppointmentDto(int Id, int SlotId, string StartUtc, string SpecialistName, string SpecialtyName, string State, string BookedAt);
+public record AppointmentDto(int Id, int SlotId, string StartUtc, string SpecialistName, string SpecialtyName, string State, string BookedAt, string? CancelledAt);
 public record SlotsSearchResponse(List<SlotDto> Slots, int TotalCount, int Page, int PageSize);
 public record SlotDto(int Id, int SpecialistId, string SpecialistName, string SpecialtyName, string StartUtc, string StartLocal, bool IsBooked);
 public record SpecialtyDto(int Id, string Name);

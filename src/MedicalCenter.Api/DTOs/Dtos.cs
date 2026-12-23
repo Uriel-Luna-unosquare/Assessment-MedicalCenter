@@ -63,6 +63,7 @@ public class AppointmentDto
     public string SpecialtyName { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
     public DateTime BookedAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
 }
 
 public class DashboardResponse

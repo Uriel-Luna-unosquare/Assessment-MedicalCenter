@@ -47,6 +47,18 @@ public class Appointment
     public DateTime BookedAt { get; set; }
 }
 
+public class CancelledAppointment
+{
+    public int Id { get; set; }
+    public int AppointmentId { get; set; }
+    public int SlotId { get; set; }
+    public Slot Slot { get; set; } = null!;
+    public int PatientId { get; set; }
+    public Patient Patient { get; set; } = null!;
+    public DateTime BookedAt { get; set; }
+    public DateTime CancelledAt { get; set; }
+}
+
 public class Patient
 {
     public int Id { get; set; }

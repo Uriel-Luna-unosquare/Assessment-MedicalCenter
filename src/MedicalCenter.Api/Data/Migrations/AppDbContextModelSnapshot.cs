@@ -47,6 +47,39 @@ namespace MedicalCenter.Api.Data.Migrations
                     b.ToTable("Appointments");
                 });
 
+            modelBuilder.Entity("MedicalCenter.Api.Entities.CancelledAppointment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AppointmentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("BookedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CancelledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PatientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SlotId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique();
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("SlotId");
+
+                    b.ToTable("CancelledAppointments");
+                });
+
             modelBuilder.Entity("MedicalCenter.Api.Entities.Patient", b =>
                 {
                     b.Property<int>("Id")
@@ -174,6 +207,25 @@ namespace MedicalCenter.Api.Data.Migrations
                     b.HasOne("MedicalCenter.Api.Entities.Slot", "Slot")
                         .WithOne("Appointment")
                         .HasForeignKey("MedicalCenter.Api.Entities.Appointment", "SlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Patient");
+
+                    b.Navigation("Slot");
+                });
+
+            modelBuilder.Entity("MedicalCenter.Api.Entities.CancelledAppointment", b =>
+                {
+                    b.HasOne("MedicalCenter.Api.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MedicalCenter.Api.Entities.Slot", "Slot")
+                        .WithMany()
+                        .HasForeignKey("SlotId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

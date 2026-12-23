@@ -169,6 +169,10 @@ export class SlotSearchComponent {
     return new Date(utc).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
+  formatOptional(value: string | null | undefined): string {
+    return value ? this.formatDateTime(value) : '—';
+  }
+
   get filteredCancelled() {
     if (!this.cancelledDateFilter) return this.cancelled();
     const date = this.cancelledDateFilter;

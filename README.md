@@ -40,3 +40,7 @@ Frontend state is split into three buckets:
 
 Keeping the dashboard in sync after a booking or cancellation is done by re-fetching rather than patching local state. After a successful `POST /api/appointments` (book) or `DELETE /api/appointments/{id}` (cancel), the component calls the dashboard endpoint again and replaces the `upcoming`/`cancelled` signals with the fresh server response. This guarantees the lists reflect what the server actually holds — a new booking appears in "Your Appointments" and, on cancellation, the slot reappears as available and the cancellation is added to "Cancelled Appointments" — without a page reload and without risking stale local data diverging from the server.
 
+### Cancellation and rebooking
+
+Cancelling an appointment moves it from the active `Appointments` rows into a `CancelledAppointments` history record, preserving the original appointment ID, booking time, and cancellation time. The slot's `IsBooked` flag is cleared, so the slot reappears in search and can be booked again. The dashboard's cancelled section reads the history table and displays the cancellation time.
+

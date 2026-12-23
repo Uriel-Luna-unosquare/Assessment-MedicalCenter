@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
     public DbSet<Specialist> Specialists => Set<Specialist>();
     public DbSet<Slot> Slots => Set<Slot>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<CancelledAppointment> CancelledAppointments => Set<CancelledAppointment>();
     public DbSet<Patient> Patients => Set<Patient>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -45,6 +46,15 @@ public class AppDbContext : DbContext
             e.HasOne(a => a.Patient).WithMany(p => p.Appointments).HasForeignKey(a => a.PatientId);
             e.HasIndex(a => a.PatientId);
             e.HasIndex(a => a.State);
+        });
+
+        modelBuilder.Entity<CancelledAppointment>(e =>
+        {
+            e.HasOne(c => c.Slot).WithMany().HasForeignKey(c => c.SlotId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.Patient).WithMany().HasForeignKey(c => c.PatientId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(c => c.AppointmentId).IsUnique();
+            e.HasIndex(c => c.PatientId);
+            e.HasIndex(c => c.SlotId);
         });
 
         modelBuilder.Entity<Patient>(e =>

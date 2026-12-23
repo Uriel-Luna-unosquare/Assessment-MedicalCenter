@@ -66,6 +66,7 @@ export interface Appointment {
   specialtyName: string;
   state: string;
   bookedAt: string;
+  cancelledAt?: string | null;
 }
 
 export interface DashboardResponse {

@@ -230,7 +230,7 @@
               <td class="px-6 py-4 text-hospital-900 font-medium">{{ ap.specialistName }}</td>
               <td class="px-6 py-4 text-hospital-600">{{ ap.specialtyName }}</td>
               <td class="px-6 py-4 text-hospital-900">{{ formatDateTime(ap.startUtc) }}</td>
-              <td class="px-6 py-4 text-hospital-500">{{ ap.bookedAt }}</td>
+              <td class="px-6 py-4 text-hospital-500">{{ formatOptional(ap.cancelledAt) }}</td>
             </tr>
           </tbody>
         </table>

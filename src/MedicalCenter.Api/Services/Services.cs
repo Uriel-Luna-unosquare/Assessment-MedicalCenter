@@ -176,8 +176,21 @@ public class BookingService : IBookingService
         if (appointment.State != AppointmentState.Confirmed)
             return (false, "Only confirmed appointments can be cancelled.");
 
-        appointment.State = AppointmentState.Cancelled;
-        if (appointment.Slot != null) appointment.Slot.IsBooked = false;
+        var slot = appointment.Slot;
+
+        var cancelled = new CancelledAppointment
+        {
+            AppointmentId = appointment.Id,
+            SlotId = appointment.SlotId,
+            PatientId = appointment.PatientId,
+            BookedAt = appointment.BookedAt,
+            CancelledAt = DateTime.UtcNow
+        };
+
+        _db.CancelledAppointments.Add(cancelled);
+        _db.Appointments.Remove(appointment);
+        if (slot != null) slot.IsBooked = false;
+
         await _db.SaveChangesAsync();
         return (true, null);
     }
@@ -201,19 +214,20 @@ public class BookingService : IBookingService
             })
             .ToListAsync();
 
-        var cancelled = await _db.Appointments
-            .Include(a => a.Slot).ThenInclude(s => s.Specialist).ThenInclude(sp => sp.Specialty)
-            .Where(a => a.PatientId == patientId && a.State == AppointmentState.Cancelled)
-            .OrderByDescending(a => a.BookedAt)
-            .Select(a => new AppointmentDto
+        var cancelled = await _db.CancelledAppointments
+            .Include(c => c.Slot).ThenInclude(s => s.Specialist).ThenInclude(sp => sp.Specialty)
+            .Where(c => c.PatientId == patientId)
+            .OrderByDescending(c => c.CancelledAt)
+            .Select(c => new AppointmentDto
             {
-                Id = a.Id,
-                SlotId = a.SlotId,
-                StartUtc = a.Slot.StartUtc,
-                SpecialistName = a.Slot.Specialist.Name,
-                SpecialtyName = a.Slot.Specialist.Specialty.Name,
-                State = a.State.ToString(),
-                BookedAt = a.BookedAt
+                Id = c.AppointmentId,
+                SlotId = c.SlotId,
+                StartUtc = c.Slot.StartUtc,
+                SpecialistName = c.Slot.Specialist.Name,
+                SpecialtyName = c.Slot.Specialist.Specialty.Name,
+                State = AppointmentState.Cancelled.ToString(),
+                BookedAt = c.BookedAt,
+                CancelledAt = c.CancelledAt
             })
             .ToListAsync();
 

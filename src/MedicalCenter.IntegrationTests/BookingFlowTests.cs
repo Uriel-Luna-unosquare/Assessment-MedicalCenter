@@ -150,7 +150,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         var bookResponse = await client.PostAsJsonAsync("/api/appointments", new BookRequest(slotId));
         bookResponse.EnsureSuccessStatusCode();
 
-        var allSearch = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=all");
+        var allSearch = await client.GetAsync("/api/slots?page=1&pageSize=20&booked=booked");
         allSearch.EnsureSuccessStatusCode();
         var allResult = await allSearch.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         Assert.NotNull(allResult);

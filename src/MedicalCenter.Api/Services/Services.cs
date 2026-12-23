@@ -58,8 +58,7 @@ public class SlotService : ISlotService
         var query = _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
             .Include(s => s.Appointment)
-            .Where(s => s.StartUtc > now)
-            .Where(s => !s.IsBooked || (s.Appointment != null && s.Appointment.PatientId == currentPatientId));
+            .Where(s => s.StartUtc > now);
 
         if (request.SpecialtyId.HasValue)
             query = query.Where(s => s.Specialist.SpecialtyId == request.SpecialtyId.Value);
@@ -70,10 +69,14 @@ public class SlotService : ISlotService
         if (!string.IsNullOrEmpty(request.Booked))
         {
             var booked = request.Booked.ToLowerInvariant();
-            if (booked == "unbooked")
+            if (booked == "unbooked" || booked == "all")
                 query = query.Where(s => !s.IsBooked);
             else if (booked == "booked")
                 query = query.Where(s => s.IsBooked && s.Appointment != null && s.Appointment.PatientId == currentPatientId);
+        }
+        else
+        {
+            query = query.Where(s => !s.IsBooked);
         }
 
         if (request.Date.HasValue)

@@ -25,6 +25,7 @@ export class SlotSearchComponent {
   cancelled = signal<Appointment[]>([]);
   loading = signal(false);
   error = signal('');
+  showUnavailableModal = signal(false);
   bookingSlotId = signal<number | null>(null);
   activeTab = signal<Tab>('slots');
 
@@ -55,10 +56,25 @@ export class SlotSearchComponent {
   }
 
   selectTab(tab: Tab) {
+    if (this.showUnavailableModal()) {
+      this.closeModalAndRefresh();
+      return;
+    }
     this.activeTab.set(tab);
     if (tab === 'appointments' || tab === 'cancelled') {
       this.loadDashboard();
     }
+  }
+
+  closeModalAndRefresh() {
+    this.showUnavailableModal.set(false);
+    this.search();
+    this.loadDashboard();
+  }
+
+  showBookedModal() {
+    this.error.set('');
+    this.showUnavailableModal.set(true);
   }
 
   loadDashboard() {
@@ -117,6 +133,7 @@ export class SlotSearchComponent {
   }
 
   book(slotId: number) {
+    if (this.bookingSlotId() !== null) return;
     this.bookingSlotId.set(slotId);
     this.appointmentService.book(slotId).subscribe({
       next: (appointment) => {
@@ -126,8 +143,13 @@ export class SlotSearchComponent {
       },
       error: err => {
         this.bookingSlotId.set(null);
-        this.error.set(err?.title || 'Booking failed');
-        this.search();
+        if (err?.status === 409) {
+          this.error.set('');
+          this.showUnavailableModal.set(true);
+        } else {
+          this.error.set(err?.title || 'Booking failed');
+          this.search();
+        }
       }
     });
   }

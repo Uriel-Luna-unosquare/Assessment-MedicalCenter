@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MedicalCenter.Api.DTOs;
+using MedicalCenter.Api.Filters;
 using MedicalCenter.Api.Services;
 using System.Security.Claims;
 
@@ -19,6 +20,7 @@ public class AppointmentsController : ControllerBase
         int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
     [HttpPost]
+    [ValidateAntiforgeryToken]
     [ProducesResponseType(typeof(AppointmentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -31,6 +33,7 @@ public class AppointmentsController : ControllerBase
     }
 
     [HttpDelete("{appointmentId:int}")]
+    [ValidateAntiforgeryToken]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

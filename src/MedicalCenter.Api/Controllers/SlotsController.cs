@@ -33,7 +33,6 @@ public class SlotsController : ControllerBase
         [FromQuery] string? specialtyId,
         [FromQuery] string? specialistId,
         [FromQuery] string? date,
-        [FromQuery] string? booked = "all",
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
@@ -45,7 +44,6 @@ public class SlotsController : ControllerBase
             SpecialtyId = int.TryParse(specialtyId, out var s) ? s : (int?)null,
             SpecialistId = int.TryParse(specialistId, out var sp) ? sp : (int?)null,
             Date = DateTime.TryParse(date, out var d) ? d : (DateTime?)null,
-            Booked = booked,
             Page = page,
             PageSize = pageSize
         }, CurrentPatientId);

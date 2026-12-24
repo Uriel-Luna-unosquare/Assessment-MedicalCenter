@@ -41,7 +41,6 @@ export interface SlotsSearchRequest {
   specialtyId?: number | null;
   specialistId?: number | null;
   date?: string;
-  booked?: string;
   page: number;
   pageSize: number;
 }

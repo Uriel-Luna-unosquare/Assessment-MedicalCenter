@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MedicalCenter.Api.Data;
 using MedicalCenter.Api.DTOs;
 using MedicalCenter.Api.Entities;
@@ -64,18 +65,7 @@ public class SlotService : ISlotService
         if (request.SpecialistId.HasValue)
             query = query.Where(s => s.SpecialistId == request.SpecialistId.Value);
 
-        if (!string.IsNullOrEmpty(request.Booked))
-        {
-            var booked = request.Booked.ToLowerInvariant();
-            if (booked == "unbooked" || booked == "all")
-                query = query.Where(s => !s.IsBooked);
-            else if (booked == "booked")
-                query = query.Where(s => s.IsBooked && s.Appointment != null && s.Appointment.PatientId == currentPatientId);
-        }
-        else
-        {
-            query = query.Where(s => !s.IsBooked);
-        }
+        query = query.Where(s => !s.IsBooked);
 
         if (request.Date.HasValue)
         {
@@ -118,19 +108,40 @@ public interface IBookingService
 
 public class BookingService : IBookingService
 {
+    private static readonly ActivitySource ActivitySource = new("MedicalCenter.Api");
     private readonly AppDbContext _db;
+    private readonly ILogger<BookingService> _logger;
 
-    public BookingService(AppDbContext db) => _db = db;
+    public BookingService(AppDbContext db, ILogger<BookingService> logger)
+    {
+        _db = db;
+        _logger = logger;
+    }
 
     public async Task<OperationResult<AppointmentDto>> BookAsync(int patientId, int slotId)
     {
+        using var activity = ActivitySource.StartActivity("booking.create");
+        activity?.SetTag("patient.id", patientId);
+        activity?.SetTag("slot.id", slotId);
+        _logger.LogInformation("Booking started. PatientId={PatientId} SlotId={SlotId}", patientId, slotId);
+
         var slot = await _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
             .FirstOrDefaultAsync(s => s.Id == slotId);
 
-        if (slot is null) return OperationResult<AppointmentDto>.Fail(BookingError.SlotNotFound, "Slot not found.");
+        if (slot is null)
+        {
+            _logger.LogWarning("Booking rejected: slot not found. PatientId={PatientId} SlotId={SlotId}", patientId, slotId);
+            return OperationResult<AppointmentDto>.Fail(BookingError.SlotNotFound, "Slot not found.");
+        }
+
         if (slot.IsBooked || slot.StartUtc <= DateTime.UtcNow)
+        {
+            _logger.LogWarning(
+                "Booking rejected: slot unavailable. PatientId={PatientId} SlotId={SlotId} StartUtc={StartUtc} IsBooked={IsBooked}",
+                patientId, slotId, slot.StartUtc, slot.IsBooked);
             return OperationResult<AppointmentDto>.Fail(BookingError.SlotUnavailable, "Slot is no longer available.");
+        }
 
         var appointment = new Appointment
         {
@@ -145,8 +156,10 @@ public class BookingService : IBookingService
         {
             await _db.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex)
         {
+            _logger.LogWarning(ex, "Booking failed: concurrent slot update. PatientId={PatientId} SlotId={SlotId}", patientId, slotId);
+            activity?.SetStatus(ActivityStatusCode.Error, "Slot unavailable");
             return OperationResult<AppointmentDto>.Fail(BookingError.SlotUnavailable, "Slot is no longer available.");
         }
 
@@ -160,19 +173,39 @@ public class BookingService : IBookingService
             State = appointment.State.ToString(),
             BookedAt = appointment.BookedAt
         };
+        _logger.LogInformation(
+            "Booking confirmed. AppointmentId={AppointmentId} PatientId={PatientId} SlotId={SlotId} StartUtc={StartUtc} Specialist={Specialist} Specialty={Specialty}",
+            appointment.Id, patientId, slot.Id, slot.StartUtc, slot.Specialist.Name, slot.Specialist.Specialty.Name);
+        activity?.SetTag("appointment.id", appointment.Id);
         return OperationResult<AppointmentDto>.Ok(dto);
     }
 
     public async Task<OperationResult<bool>> CancelAsync(int patientId, int appointmentId)
     {
+        using var activity = ActivitySource.StartActivity("appointment.cancel");
+        activity?.SetTag("patient.id", patientId);
+        activity?.SetTag("appointment.id", appointmentId);
+        _logger.LogInformation("Cancellation started. PatientId={PatientId} AppointmentId={AppointmentId}", patientId, appointmentId);
+
         var appointment = await _db.Appointments
             .Include(a => a.Slot)
             .FirstOrDefaultAsync(a => a.Id == appointmentId);
 
-        if (appointment is null) return OperationResult<bool>.Fail(BookingError.AppointmentNotFound, "Appointment not found.");
-        if (appointment.PatientId != patientId) return OperationResult<bool>.Fail(BookingError.NotOwner, "You can only cancel your own appointments.");
+        if (appointment is null)
+        {
+            _logger.LogWarning("Cancellation rejected: appointment not found. PatientId={PatientId} AppointmentId={AppointmentId}", patientId, appointmentId);
+            return OperationResult<bool>.Fail(BookingError.AppointmentNotFound, "Appointment not found.");
+        }
+        if (appointment.PatientId != patientId)
+        {
+            _logger.LogWarning("Cancellation rejected: not owner. PatientId={PatientId} AppointmentId={AppointmentId} OwnerId={OwnerId}", patientId, appointmentId, appointment.PatientId);
+            return OperationResult<bool>.Fail(BookingError.NotOwner, "You can only cancel your own appointments.");
+        }
         if (appointment.State != AppointmentState.Confirmed)
+        {
+            _logger.LogWarning("Cancellation rejected: not confirmed. PatientId={PatientId} AppointmentId={AppointmentId} State={State}", patientId, appointmentId, appointment.State);
             return OperationResult<bool>.Fail(BookingError.NotConfirmed, "Only confirmed appointments can be cancelled.");
+        }
 
         var slot = appointment.Slot;
 
@@ -189,7 +222,21 @@ public class BookingService : IBookingService
         _db.Appointments.Remove(appointment);
         if (slot != null) slot.IsBooked = false;
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogWarning(ex, "Cancellation failed: persistence error. PatientId={PatientId} AppointmentId={AppointmentId}", patientId, appointmentId);
+            activity?.SetStatus(ActivityStatusCode.Error, "Persistence error");
+            throw;
+        }
+
+        _logger.LogInformation(
+            "Cancellation completed. AppointmentId={AppointmentId} PatientId={PatientId} SlotId={SlotId} CancelledAt={CancelledAt}",
+            appointment.Id, patientId, appointment.SlotId, cancelled.CancelledAt);
+        activity?.SetTag("cancelled.at", cancelled.CancelledAt);
         return OperationResult<bool>.Ok(true);
     }
 

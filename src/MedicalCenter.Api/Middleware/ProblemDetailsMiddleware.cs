@@ -23,7 +23,14 @@ public sealed class ProblemDetailsMiddleware
         var status = context.Response.StatusCode;
         var problem = new ProblemDetails
         {
-            Type = $"https://medical-center.example/errors/http-{status}",
+Type = status switch
+            {
+                StatusCodes.Status401Unauthorized => "https://medical-center.example/errors/unauthorized",
+                StatusCodes.Status403Forbidden => "https://medical-center.example/errors/forbidden",
+                StatusCodes.Status404NotFound => "https://medical-center.example/errors/not-found",
+                StatusCodes.Status405MethodNotAllowed => "https://medical-center.example/errors/method-not-allowed",
+                _ => $"https://medical-center.example/errors/http-{status}"
+            },
             Title = status switch
             {
                 StatusCodes.Status401Unauthorized => "Unauthorized",

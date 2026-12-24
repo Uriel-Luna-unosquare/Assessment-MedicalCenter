@@ -22,6 +22,11 @@ public class MessageResponse
     public string Message { get; set; } = string.Empty;
 }
 
+public class CsrfTokenResponse
+{
+    public string Token { get; set; } = string.Empty;
+}
+
 public record SpecialtyDto(int Id, string Name);
 public record SpecialistDto(int Id, string Name, int SpecialtyId, string SpecialtyName, string Shift);
 
@@ -49,7 +54,6 @@ public class SlotsSearchRequest
     public int? SpecialtyId { get; set; }
     public int? SpecialistId { get; set; }
     public DateTime? Date { get; set; }
-    public string? Booked { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
 }

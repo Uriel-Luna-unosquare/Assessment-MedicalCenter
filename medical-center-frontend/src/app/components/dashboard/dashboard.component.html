@@ -1,6 +1,13 @@
 <div class="space-y-6">
   <h1 class="text-2xl font-bold text-hospital-900">My Appointments</h1>
 
+  <div *ngIf="error()" class="mb-4 rounded-md bg-yellow-50 border border-yellow-300 text-yellow-800 px-4 py-3 text-sm flex items-center justify-between">
+    <span>{{ error() }}</span>
+    <button (click)="loadDashboard()" class="font-medium underline">Retry</button>
+  </div>
+  <div *ngIf="actionError()" class="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">
+    {{ actionError() }}
+  </div>
   <div class="bg-white rounded-lg shadow-sm border border-hospital-200 p-6">
     <h2 class="text-lg font-semibold text-hospital-900 mb-4">Upcoming Appointments</h2>
     <div *ngIf="loading()" class="text-center py-8 text-hospital-500">Loading...</div>
@@ -58,4 +65,12 @@
       </tbody>
     </table>
   </div>
+
+  <app-cancel-confirmation
+    [visible]="pendingCancelId() !== null"
+    title="Cancel this appointment?"
+    message="This cannot be undone. The slot will become available again."
+    (confirmed)="confirmCancel()"
+    (cancelled)="pendingCancelId.set(null)">
+  </app-cancel-confirmation>
 </div>

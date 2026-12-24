@@ -5,15 +5,22 @@ import { RouterLink } from '@angular/router';
 import { SlotService } from '../../services/slot.service';
 import { AppointmentService } from '../../services/appointment.service';
 import { AuthService } from '../../services/auth.service';
+import { CancelConfirmationComponent } from '../cancel-confirmation/cancel-confirmation.component';
 import { SlotsSearchRequest, SlotsSearchResponse, Specialty, Specialist, Appointment } from '../../models';
 import { formatDateTime as formatDateTimeValue, formatOptional as formatOptionalValue } from '../../utils/date-format';
 
 type Tab = 'slots' | 'appointments' | 'cancelled';
 
+interface AppointmentFilter {
+  specialtyId: number | null;
+  specialistId: number | null;
+  date: string;
+}
+
 @Component({
   selector: 'app-slot-search',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, CancelConfirmationComponent],
   templateUrl: './slot-search.component.html',
   styleUrl: './slot-search.component.css'
 })
@@ -26,13 +33,18 @@ export class SlotSearchComponent {
   cancelled = signal<Appointment[]>([]);
   loading = signal(false);
   error = signal('');
+  dashboardError = signal('');
+  actionError = signal('');
+  pendingCancelId = signal<number | null>(null);
   showUnavailableModal = signal(false);
   bookingSlotId = signal<number | null>(null);
   activeTab = signal<Tab>('slots');
+  private specialistsRequestId = 0;
 
-  searchRequest: SlotsSearchRequest = { page: 1, pageSize: 20, booked: 'all', specialtyId: null, specialistId: null };
+  searchRequest: SlotsSearchRequest = { page: 1, pageSize: 20, specialtyId: null, specialistId: null };
   searchRequestDate: string = '';
-  cancelledDateFilter: string = '';
+  appointmentFilters: AppointmentFilter = { specialtyId: null, specialistId: null, date: '' };
+  cancelledFilters: AppointmentFilter = { specialtyId: null, specialistId: null, date: '' };
 
   get totalPages(): number {
     const r = this.results();
@@ -51,7 +63,7 @@ export class SlotSearchComponent {
   ) {
     this.authService = authService;
     slotService.getSpecialties().subscribe(s => this.specialties.set(s));
-    slotService.getSpecialists().subscribe(s => this.specialists.set(s));
+    this.loadSpecialists(null);
     this.loadDashboard();
   }
 
@@ -59,6 +71,9 @@ export class SlotSearchComponent {
     if (this.showUnavailableModal()) {
       this.closeModalAndRefresh();
       return;
+    }
+    if (this.activeTab() !== tab) {
+      this.pendingCancelId.set(null);
     }
     this.activeTab.set(tab);
     if (tab === 'appointments' || tab === 'cancelled') {
@@ -77,23 +92,45 @@ export class SlotSearchComponent {
       next: d => {
         this.upcoming.set(d.upcoming);
         this.cancelled.set(d.cancelled);
+        this.dashboardError.set('');
       },
-      error: () => {}
+      error: () => this.dashboardError.set('Could not load your appointments. Please try again.')
     });
   }
 
-  onSpecialtyChange() {
+  onSpecialtyChange(event: Event) {
+    const specialtyId = this.resolveSpecialtyId(event);
+    this.searchRequest.specialtyId = specialtyId;
     this.searchRequest.specialistId = null;
     this.searchRequest.page = 1;
-    this.slotService.getSpecialists(this.searchRequest.specialtyId).subscribe(s => this.specialists.set(s));
+    this.loadSpecialists(specialtyId);
+  }
+
+  onAppointmentSpecialtyChange(filter: AppointmentFilter, event: Event) {
+    const specialtyId = this.resolveSpecialtyId(event);
+    filter.specialtyId = specialtyId;
+    filter.specialistId = null;
+    this.loadSpecialists(specialtyId);
+  }
+
+  private resolveSpecialtyId(event: Event): number | null {
+    const select = event.target as HTMLSelectElement;
+    const selected = select.selectedOptions[0];
+    if (!selected) return null;
+    if (selected.textContent?.trim() === 'All specialties') return null;
+    const value = Number(select.value);
+    return Number.isNaN(value) ? null : value;
+  }
+
+  private loadSpecialists(specialtyId: number | null) {
+    const requestId = ++this.specialistsRequestId;
+    this.slotService.getSpecialists(specialtyId).subscribe(s => {
+      if (requestId === this.specialistsRequestId) this.specialists.set(s);
+    });
   }
 
   onDateChange() {
     this.searchRequest.date = this.searchRequestDate || undefined;
-    this.searchRequest.page = 1;
-  }
-
-  onBookedChange() {
     this.searchRequest.page = 1;
   }
 
@@ -119,6 +156,7 @@ export class SlotSearchComponent {
   }
 
   nextPage() {
+    if (this.searchRequest.page >= this.totalPages) return;
     this.searchRequest.page++;
     this.doSearch();
   }
@@ -146,13 +184,24 @@ export class SlotSearchComponent {
   }
 
   cancel(appointmentId: number) {
-    if (!confirm('Are you sure you want to cancel this appointment?')) return;
+    this.pendingCancelId.set(appointmentId);
+    this.actionError.set('');
+  }
+
+  confirmCancel() {
+    const appointmentId = this.pendingCancelId();
+    if (appointmentId === null) return;
+    this.pendingCancelId.set(null);
+    this.actionError.set('');
     this.appointmentService.cancel(appointmentId).subscribe({
       next: () => {
         this.search();
         this.loadDashboard();
       },
-      error: err => alert(err?.title || 'Cancellation failed')
+      error: err => {
+        this.actionError.set(err?.title || 'Cancellation failed');
+        this.loadDashboard();
+      }
     });
   }
 
@@ -163,11 +212,19 @@ export class SlotSearchComponent {
     return new Date(iso).toISOString().split('T')[0] === date;
   }
 
+  private matchesFilter(a: Appointment, filter: AppointmentFilter): boolean {
+    const specialty = this.specialties().find(s => s.id === filter.specialtyId);
+    const specialist = this.specialists().find(s => s.id === filter.specialistId);
+    return (!filter.specialtyId || a.specialtyName === specialty?.name) &&
+           (!filter.specialistId || a.specialistName === specialist?.name) &&
+           (!filter.date || this.sameDay(a.startUtc, filter.date));
+  }
+
   get filteredCancelled() {
-    return this.cancelled().filter(a => !this.cancelledDateFilter || this.sameDay(a.startUtc, this.cancelledDateFilter));
+    return this.cancelled().filter(a => this.matchesFilter(a, this.cancelledFilters));
   }
 
   get filteredUpcoming() {
-    return this.upcoming().filter(a => !this.searchRequestDate || this.sameDay(a.startUtc, this.searchRequestDate));
+    return this.upcoming().filter(a => this.matchesFilter(a, this.appointmentFilters));
   }
 }

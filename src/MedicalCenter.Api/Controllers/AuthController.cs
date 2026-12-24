@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MedicalCenter.Api.DTOs;
+using MedicalCenter.Api.Filters;
 using MedicalCenter.Api.Services;
 using System.Security.Claims;
 
@@ -12,8 +14,13 @@ namespace MedicalCenter.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IPatientAuthService _auth;
+    private readonly IAntiforgery _antiforgery;
 
-    public AuthController(IPatientAuthService auth) => _auth = auth;
+    public AuthController(IPatientAuthService auth, IAntiforgery antiforgery)
+    {
+        _auth = auth;
+        _antiforgery = antiforgery;
+    }
 
     [HttpPost("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
@@ -45,7 +52,16 @@ public class AuthController : ControllerBase
         });
     }
 
+    [HttpGet("csrf")]
+    [ProducesResponseType(typeof(CsrfTokenResponse), StatusCodes.Status200OK)]
+    public IActionResult Csrf()
+    {
+        var tokens = _antiforgery.GetAndStoreTokens(HttpContext);
+        return Ok(new CsrfTokenResponse { Token = tokens.RequestToken! });
+    }
+
     [HttpPost("logout")]
+    [ValidateAntiforgeryToken]
     [ProducesResponseType(typeof(MessageResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Logout()
     {

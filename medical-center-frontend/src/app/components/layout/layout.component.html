@@ -5,6 +5,12 @@
         <div class="flex items-center">
           <span class="font-bold text-hospital-700 text-xl tracking-tight">Medical Center</span>
           <span class="ml-3 text-xs text-hospital-500 font-mono">Appointment System</span>
+          <nav class="ml-8 flex items-center space-x-4">
+            <a routerLink="/slots" routerLinkActive="text-hospital-600" [routerLinkActiveOptions]="{ exact: true }"
+              class="text-sm font-medium text-hospital-600 hover:text-hospital-800 transition">Slots</a>
+            <a routerLink="/dashboard" routerLinkActive="text-hospital-600"
+              class="text-sm font-medium text-hospital-600 hover:text-hospital-800 transition">My appointments</a>
+          </nav>
         </div>
         <div class="flex items-center space-x-4">
           <button *ngIf="authService.isAuthenticated()"

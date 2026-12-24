@@ -122,9 +122,6 @@ namespace MedicalCenter.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<bool>("IsBooked")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("SpecialistId")
                         .HasColumnType("INTEGER");
 
@@ -134,9 +131,6 @@ namespace MedicalCenter.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SpecialistId");
-
-                    b.HasIndex("StartUtc")
-                        .HasFilter("\"IsBooked\" = 0");
 
                     b.HasIndex("StartUtc", "SpecialistId");
 

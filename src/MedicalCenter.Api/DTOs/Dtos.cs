@@ -46,7 +46,6 @@ public class SlotDto
     public string SpecialtyName { get; set; } = string.Empty;
     public DateTime StartUtc { get; set; }
     public string StartLocal => StartUtc.ToString("yyyy-MM-ddTHH:mm");
-    public bool IsBooked { get; set; }
 }
 
 public class SlotsSearchRequest

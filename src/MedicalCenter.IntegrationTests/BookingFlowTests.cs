@@ -95,7 +95,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
     }
 
     [Fact]
-    public async Task Search_Default_ReturnsOnlyUnbookedSlots()
+    public async Task Search_Default_ReturnsAvailableSlots()
     {
         await EnsureSeededAsync();
         var (client, _) = await CreateAuthenticatedClientAsync(1, "maria@example.com", "Password123!");
@@ -104,7 +104,8 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<SlotsSearchResponse>();
         Assert.NotNull(result);
-        Assert.All(result!.Slots, s => Assert.False(s.IsBooked));
+        Assert.NotEmpty(result!.Slots);
+        Assert.True(result.TotalCount >= result.Slots.Count);
     }
 
     [Fact]
@@ -247,7 +248,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
     public async Task Search_ExcludesPastSlots()
     {
         await EnsureSeededAsync();
-        var pastSlot = new Slot { SpecialistId = 1, StartUtc = DateTime.UtcNow.AddHours(-1), IsBooked = false };
+        var pastSlot = new Slot { SpecialistId = 1, StartUtc = DateTime.UtcNow.AddHours(-1) };
         int pastId;
         using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
                    .UseSqlite($"Data Source={_factory.DbPath}").Options))
@@ -278,7 +279,7 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
     public async Task Book_PastSlot_Returns409ProblemDetails()
     {
         await EnsureSeededAsync();
-        var pastSlot = new Slot { SpecialistId = 1, StartUtc = DateTime.UtcNow.AddHours(-1), IsBooked = false };
+        var pastSlot = new Slot { SpecialistId = 1, StartUtc = DateTime.UtcNow.AddHours(-1) };
         int pastId;
         using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
                    .UseSqlite($"Data Source={_factory.DbPath}").Options))
@@ -658,7 +659,6 @@ public class BookingFlowTests : IClassFixture<MedicalCenterFactory>
 
         await db.CancelledAppointments.ExecuteDeleteAsync();
         await db.Appointments.ExecuteDeleteAsync();
-        await db.Slots.ExecuteUpdateAsync(setters => setters.SetProperty(slot => slot.IsBooked, false));
     }
 }
 
@@ -666,7 +666,7 @@ public record LoginRequest(string Email, string Password);
 public record BookRequest(int SlotId);
 public record AppointmentDto(int Id, int SlotId, string StartUtc, string SpecialistName, string SpecialtyName, string State, string BookedAt, string? CancelledAt);
 public record SlotsSearchResponse(List<SlotDto> Slots, int TotalCount, int Page, int PageSize);
-public record SlotDto(int Id, int SpecialistId, string SpecialistName, string SpecialtyName, string StartUtc, string StartLocal, bool IsBooked);
+public record SlotDto(int Id, int SpecialistId, string SpecialistName, string SpecialtyName, string StartUtc, string StartLocal);
 public record SpecialtyDto(int Id, string Name);
 public record DashboardResponse(List<AppointmentDto> Upcoming, List<AppointmentDto> Cancelled);
 

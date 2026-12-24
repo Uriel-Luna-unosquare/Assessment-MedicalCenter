@@ -56,16 +56,14 @@ public class SlotService : ISlotService
         var now = DateTime.UtcNow;
         var query = _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
-            .Include(s => s.Appointment)
-            .Where(s => s.StartUtc > now);
+            .Where(s => s.StartUtc > now)
+            .Where(s => !_db.Appointments.Any(a => a.SlotId == s.Id));
 
         if (request.SpecialtyId.HasValue)
             query = query.Where(s => s.Specialist.SpecialtyId == request.SpecialtyId.Value);
 
         if (request.SpecialistId.HasValue)
             query = query.Where(s => s.SpecialistId == request.SpecialistId.Value);
-
-        query = query.Where(s => !s.IsBooked);
 
         if (request.Date.HasValue)
         {
@@ -84,8 +82,7 @@ public class SlotService : ISlotService
                 SpecialistId = s.SpecialistId,
                 SpecialistName = s.Specialist.Name,
                 SpecialtyName = s.Specialist.Specialty.Name,
-                StartUtc = s.StartUtc,
-                IsBooked = s.IsBooked && s.Appointment != null && s.Appointment.PatientId == currentPatientId
+                StartUtc = s.StartUtc
             })
             .ToListAsync();
 
@@ -127,19 +124,21 @@ public class BookingService : IBookingService
 
         var slot = await _db.Slots
             .Include(s => s.Specialist).ThenInclude(sp => sp.Specialty)
+            .Include(s => s.Appointment)
             .FirstOrDefaultAsync(s => s.Id == slotId);
 
         if (slot is null)
         {
             _logger.LogWarning("Booking rejected: slot not found. PatientId={PatientId} SlotId={SlotId}", patientId, slotId);
+            activity?.SetStatus(ActivityStatusCode.Error, "Slot not found");
             return OperationResult<AppointmentDto>.Fail(BookingError.SlotNotFound, "Slot not found.");
         }
 
-        if (slot.IsBooked || slot.StartUtc <= DateTime.UtcNow)
+        if (slot.Appointment is not null || slot.StartUtc <= DateTime.UtcNow)
         {
             _logger.LogWarning(
-                "Booking rejected: slot unavailable. PatientId={PatientId} SlotId={SlotId} StartUtc={StartUtc} IsBooked={IsBooked}",
-                patientId, slotId, slot.StartUtc, slot.IsBooked);
+                "Booking rejected: slot unavailable. PatientId={PatientId} SlotId={SlotId} StartUtc={StartUtc}",
+                patientId, slotId, slot.StartUtc);
             return OperationResult<AppointmentDto>.Fail(BookingError.SlotUnavailable, "Slot is no longer available.");
         }
 
@@ -150,7 +149,6 @@ public class BookingService : IBookingService
             State = AppointmentState.Confirmed,
             BookedAt = DateTime.UtcNow
         };
-        slot.IsBooked = true;
         _db.Appointments.Add(appointment);
         try
         {
@@ -194,16 +192,19 @@ public class BookingService : IBookingService
         if (appointment is null)
         {
             _logger.LogWarning("Cancellation rejected: appointment not found. PatientId={PatientId} AppointmentId={AppointmentId}", patientId, appointmentId);
+            activity?.SetStatus(ActivityStatusCode.Error, "Appointment not found");
             return OperationResult<bool>.Fail(BookingError.AppointmentNotFound, "Appointment not found.");
         }
         if (appointment.PatientId != patientId)
         {
             _logger.LogWarning("Cancellation rejected: not owner. PatientId={PatientId} AppointmentId={AppointmentId} OwnerId={OwnerId}", patientId, appointmentId, appointment.PatientId);
+            activity?.SetStatus(ActivityStatusCode.Error, "Not owner");
             return OperationResult<bool>.Fail(BookingError.NotOwner, "You can only cancel your own appointments.");
         }
         if (appointment.State != AppointmentState.Confirmed)
         {
             _logger.LogWarning("Cancellation rejected: not confirmed. PatientId={PatientId} AppointmentId={AppointmentId} State={State}", patientId, appointmentId, appointment.State);
+            activity?.SetStatus(ActivityStatusCode.Error, "Not confirmed");
             return OperationResult<bool>.Fail(BookingError.NotConfirmed, "Only confirmed appointments can be cancelled.");
         }
 
@@ -220,7 +221,7 @@ public class BookingService : IBookingService
 
         _db.CancelledAppointments.Add(cancelled);
         _db.Appointments.Remove(appointment);
-        if (slot != null) slot.IsBooked = false;
+        if (slot != null) slot.Appointment = null;
 
         try
         {

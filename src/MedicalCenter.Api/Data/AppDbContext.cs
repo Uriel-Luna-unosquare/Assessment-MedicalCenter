@@ -36,7 +36,6 @@ public class AppDbContext : DbContext
         {
             e.Property(s => s.StartUtc).IsRequired();
             e.HasIndex(s => new { s.StartUtc, s.SpecialistId });
-            e.HasIndex(s => s.StartUtc).HasFilter("\"IsBooked\" = 0");
             e.HasOne(s => s.Specialist).WithMany(s => s.Slots).HasForeignKey(s => s.SpecialistId);
         });
 

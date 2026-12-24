@@ -32,7 +32,6 @@ public class Slot
     public int SpecialistId { get; set; }
     public Specialist Specialist { get; set; } = null!;
     public DateTime StartUtc { get; set; }
-    public bool IsBooked { get; set; }
     public Appointment? Appointment { get; set; }
 }
 

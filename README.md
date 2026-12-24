@@ -45,7 +45,7 @@ Keeping the dashboard in sync after a booking or cancellation is done by re-fetc
 
 ### Cancellation and rebooking
 
-Cancelling an appointment moves it from the active `Appointments` rows into a `CancelledAppointments` history record, preserving the original appointment ID, booking time, and cancellation time. The slot's `IsBooked` flag is cleared, so the slot reappears in search and can be booked again. The dashboard's cancelled section reads the history table and displays the cancellation time.
+Cancelling an appointment moves it from the active `Appointments` rows into a `CancelledAppointments` history record, preserving the original appointment ID, booking time, and cancellation time. The slot is freed, so it reappears in search and can be booked again. The dashboard's cancelled section reads the history table and displays the cancellation time.
 
 ## Setup
 
@@ -83,11 +83,13 @@ All seeded patients use the password `Password123!`:
 dotnet test src/MedicalCenter.IntegrationTests/MedicalCenter.IntegrationTests.csproj
 ```
 
-Frontend type check and production build:
+Frontend type check, unit tests, and production build:
 
 ```bash
 cd medical-center-frontend
 ./node_modules/.bin/tsc --noEmit
+./node_modules/.bin/tsc --noEmit -p tsconfig.spec.json
+npm test -- --watch=false
 npm run build
 ```
 

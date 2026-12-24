@@ -34,7 +34,6 @@ export interface Slot {
   specialtyName: string;
   startUtc: string;
   startLocal: string;
-  isBooked: boolean;
 }
 
 export interface SlotsSearchRequest {

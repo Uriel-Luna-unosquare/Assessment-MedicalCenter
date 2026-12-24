@@ -81,8 +81,7 @@ public static class SeedData
                         slots.Add(new Slot
                         {
                             SpecialistId = specialist.Id,
-                            StartUtc = new DateTime(date.Year, date.Month, date.Day, hour, 0, 0, DateTimeKind.Utc),
-                            IsBooked = false
+                            StartUtc = new DateTime(date.Year, date.Month, date.Day, hour, 0, 0, DateTimeKind.Utc)
                         });
                     }
                 }
